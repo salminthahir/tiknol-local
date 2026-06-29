@@ -1,10 +1,19 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getManagementSession, isSuperAdmin } from '@/lib/managementSession';
 
 export const runtime = 'nodejs';
 
 export async function GET() {
   try {
+    const session = await getManagementSession();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (!isSuperAdmin(session)) {
+      return NextResponse.json({ error: "Forbidden: Super Admin only" }, { status: 403 });
+    }
+
     // 1. Basic Stats
     const stats = await (prisma.order as any).aggregate({
       where: {

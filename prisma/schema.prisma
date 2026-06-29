@@ -51,7 +51,7 @@ model ProductBranch {
   branch      Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
   
   isAvailable Boolean  @default(true) // Per-branch availability toggle
-  branchPrice Int?     // Optional: override base price untuk branch ini
+  branchPrice Int      // Harga wajib per-branch (independent)
   
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

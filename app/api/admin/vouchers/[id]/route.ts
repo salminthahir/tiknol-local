@@ -1,6 +1,7 @@
 // app/api/admin/vouchers/[id]/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getManagementSession, isSuperAdmin } from '@/lib/managementSession';
 
 // GET - Get single voucher
 export async function GET(
@@ -8,6 +9,14 @@ export async function GET(
     { params }: { params: { id: string } }
 ) {
     try {
+        const session = await getManagementSession();
+        if (!session) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        if (!isSuperAdmin(session)) {
+            return NextResponse.json({ error: 'Forbidden: Super Admin only' }, { status: 403 });
+        }
+
         const voucher = await prisma.voucher.findUnique({
             where: { id: params.id },
             include: {
@@ -40,6 +49,14 @@ export async function PUT(
     { params }: { params: { id: string } }
 ) {
     try {
+        const session = await getManagementSession();
+        if (!session) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        if (!isSuperAdmin(session)) {
+            return NextResponse.json({ error: 'Forbidden: Super Admin only' }, { status: 403 });
+        }
+
         const data = await req.json();
 
         const voucher = await prisma.voucher.update({
@@ -78,6 +95,14 @@ export async function DELETE(
     { params }: { params: { id: string } }
 ) {
     try {
+        const session = await getManagementSession();
+        if (!session) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        if (!isSuperAdmin(session)) {
+            return NextResponse.json({ error: 'Forbidden: Super Admin only' }, { status: 403 });
+        }
+
         // Check if voucher has been used
         const voucher = await prisma.voucher.findUnique({
             where: { id: params.id },

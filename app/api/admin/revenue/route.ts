@@ -1,11 +1,23 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getAllowedBranchIds, getManagementSession, isSuperAdmin } from '@/lib/managementSession';
 
 export const runtime = 'nodejs';
 
 export async function GET(request: Request) {
     try {
+        const session = await getManagementSession();
+        if (!session) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const isAdmin = isSuperAdmin(session);
+        const allowedBranchIds = isAdmin ? [] : getAllowedBranchIds(session);
+        if (!isAdmin && allowedBranchIds.length === 0) {
+            return NextResponse.json({ error: "Unauthorized: No branch access" }, { status: 403 });
+        }
+
         const { searchParams } = new URL(request.url);
         const startDateParam = searchParams.get('startDate');
         const endDateParam = searchParams.get('endDate');
@@ -30,8 +42,19 @@ export async function GET(request: Request) {
             status: { in: ['PAID', 'PREPARING', 'READY', 'COMPLETED'] }
         };
 
-        if (branchIdParam && branchIdParam !== 'ALL') {
-            whereClause.branchId = branchIdParam;
+        if (isAdmin) {
+            if (branchIdParam && branchIdParam !== 'ALL') {
+                whereClause.branchId = branchIdParam;
+            }
+        } else {
+            if (branchIdParam && branchIdParam !== 'ALL') {
+                if (!allowedBranchIds.includes(branchIdParam)) {
+                    return NextResponse.json({ error: "Access denied to this branch" }, { status: 403 });
+                }
+                whereClause.branchId = branchIdParam;
+            } else {
+                whereClause.branchId = { in: allowedBranchIds };
+            }
         }
 
         // Fetch Completed Orders

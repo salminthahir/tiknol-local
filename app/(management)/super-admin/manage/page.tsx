@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { Building2, Ticket, Settings, ChevronRight } from 'lucide-react';
+import AccessDenied from '@/app/components/AccessDenied';
+import { useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
 
 const manageItems = [
     {
@@ -31,6 +33,16 @@ const manageItems = [
 ];
 
 export default function ManageHubPage() {
+    const { session, loading } = useSuperAdminSession();
+
+    if (loading) {
+        return <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] p-6" />;
+    }
+
+    if (!session || session.role !== 'ADMIN') {
+        return <AccessDenied />;
+    }
+
     return (
         <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] text-slate-900 dark:text-white font-sans p-6 lg:p-10">
             <header className="mb-8">

@@ -4,6 +4,16 @@
 jest.mock('@/lib/prisma', () => require('../../__mocks__/prisma'));
 import { prisma } from '@/lib/prisma';
 
+const mockCookieStore = {
+    get: jest.fn(),
+    set: jest.fn(),
+    delete: jest.fn(),
+    has: jest.fn(),
+};
+jest.mock('next/headers', () => ({
+    cookies: jest.fn(() => Promise.resolve(mockCookieStore)),
+}));
+
 import { GET, POST, PATCH, DELETE } from '@/app/api/admin/employees/route';
 
 function makeGetRequest(params: Record<string, string> = {}): Request {
@@ -24,6 +34,12 @@ describe('/api/admin/employees', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+        mockCookieStore.get.mockImplementation((name: string) => {
+            if (name === 'super_admin_session') {
+                return { name, value: JSON.stringify({ role: 'ADMIN' }) };
+            }
+            return undefined;
+        });
     });
 
     // ============= GET =============

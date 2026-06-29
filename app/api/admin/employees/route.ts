@@ -1,8 +1,21 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAllowedBranchIds, getManagementSession, isSuperAdmin } from '@/lib/managementSession';
+import { hashPin } from '@/lib/hash';
 
 // GET: List all employees
 export async function GET(request: Request) {
+  const session = await getManagementSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const isAdmin = isSuperAdmin(session);
+  const allowedBranchIds = isAdmin ? [] : getAllowedBranchIds(session);
+  if (!isAdmin && allowedBranchIds.length === 0) {
+    return NextResponse.json({ error: 'Unauthorized: No branch access' }, { status: 403 });
+  }
+
   const { searchParams } = new URL(request.url);
   const branchId = searchParams.get('branchId');
 
@@ -14,8 +27,20 @@ export async function GET(request: Request) {
     }
 
     const where: any = {};
-    if (branchId) {
-      where.branchId = branchId;
+    if (isAdmin) {
+      if (branchId) {
+        where.branchId = branchId;
+      }
+    } else {
+      if (branchId) {
+        if (!allowedBranchIds.includes(branchId)) {
+          return NextResponse.json({ error: 'Access denied to this branch' }, { status: 403 });
+        }
+        where.branchId = branchId;
+      } else {
+        where.branchId = { in: allowedBranchIds };
+      }
+      where.role = { not: 'ADMIN' };
     }
 
     const employees = await prisma.employee.findMany({
@@ -44,9 +69,29 @@ export async function GET(request: Request) {
 
 // POST: Create a new employee
 export async function POST(request: Request) {
+  const session = await getManagementSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const isAdmin = isSuperAdmin(session);
+  const allowedBranchIds = isAdmin ? [] : getAllowedBranchIds(session);
+
   try {
     const body = await request.json();
     const { name, whatsapp, pin, role, branchId, isGlobalAccess, accessibleBranchIds } = body;
+
+    if (!isAdmin) {
+      if (role === 'ADMIN') {
+        return NextResponse.json({ error: 'Forbidden: Super Admin role is restricted' }, { status: 403 });
+      }
+      if (!branchId || !allowedBranchIds.includes(branchId)) {
+        return NextResponse.json({ error: 'Access denied to this branch' }, { status: 403 });
+      }
+      if (isGlobalAccess || (Array.isArray(accessibleBranchIds) && accessibleBranchIds.length > 0)) {
+        return NextResponse.json({ error: 'Forbidden: Access control is super admin only' }, { status: 403 });
+      }
+    }
 
     if (!branchId) {
       return NextResponse.json({ error: 'Home Branch is required' }, { status: 400 });
@@ -72,13 +117,16 @@ export async function POST(request: Request) {
       }
     }
 
-    // 2. Create Employee with Branch Access
+    // 2. Hash PIN if provided
+    const hashedPin = pin ? await hashPin(pin) : null;
+
+    // 3. Create Employee with Branch Access
     const newEmployee = await prisma.employee.create({
       data: {
         id: newId,
         name,
         whatsapp,
-        pin,
+        pin: hashedPin,
         role: role || 'STAFF',
         branchId, // Home Branch
         isGlobalAccess: isGlobalAccess || false,
@@ -101,12 +149,56 @@ export async function POST(request: Request) {
 
 // PATCH: Update employee
 export async function PATCH(request: Request) {
+  const session = await getManagementSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const isAdmin = isSuperAdmin(session);
+  const allowedBranchIds = isAdmin ? [] : getAllowedBranchIds(session);
+
   try {
     const body = await request.json();
     const { id, action, ...data } = body;
     const targetId = body.oldId || id;
 
     if (!targetId) return NextResponse.json({ error: 'ID required' }, { status: 400 });
+
+    if (!isAdmin) {
+      if (allowedBranchIds.length === 0) {
+        return NextResponse.json({ error: 'Unauthorized: No branch access' }, { status: 403 });
+      }
+
+      const targetEmployee = await prisma.employee.findUnique({
+        where: { id: targetId },
+        select: { role: true, branchId: true }
+      });
+
+      if (!targetEmployee) {
+        return NextResponse.json({ error: 'Employee not found' }, { status: 404 });
+      }
+
+      if (targetEmployee.role === 'ADMIN') {
+        return NextResponse.json({ error: 'Forbidden: Super Admin access is restricted' }, { status: 403 });
+      }
+
+      if (!allowedBranchIds.includes(targetEmployee.branchId)) {
+        return NextResponse.json({ error: 'Access denied to this branch' }, { status: 403 });
+      }
+
+      if (action === 'UPDATE_ACCESS') {
+        return NextResponse.json({ error: 'Forbidden: Access control is super admin only' }, { status: 403 });
+      }
+
+      if (action === 'UPDATE_PROFILE') {
+        if (data.role === 'ADMIN') {
+          return NextResponse.json({ error: 'Forbidden: Super Admin role is restricted' }, { status: 403 });
+        }
+        if (data.branchId && !allowedBranchIds.includes(data.branchId)) {
+          return NextResponse.json({ error: 'Access denied to this branch' }, { status: 403 });
+        }
+      }
+    }
 
     let updateData: any = {};
 
@@ -144,7 +236,9 @@ export async function PATCH(request: Request) {
         role: data.role,
         branchId: data.branchId // Allow branch transfer in profile update
       };
-      if (data.pin) updateData.pin = data.pin;
+      if (data.pin) {
+        updateData.pin = await hashPin(data.pin);
+      }
 
       // Handle ID change logic... (omitted for brevity standard update)
       // Assuming ID change is rare and handled separately or safely
@@ -155,6 +249,9 @@ export async function PATCH(request: Request) {
         updateData.id = id;
       }
     } else {
+      if (!isAdmin) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+      }
       updateData = data;
     }
 
@@ -173,12 +270,43 @@ export async function PATCH(request: Request) {
 
 // DELETE: Remove employee
 export async function DELETE(request: Request) {
+  const session = await getManagementSession();
+  if (!session) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const isAdmin = isSuperAdmin(session);
+  const allowedBranchIds = isAdmin ? [] : getAllowedBranchIds(session);
+
   try {
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
 
     if (!id) {
       return NextResponse.json({ error: 'Employee ID is required' }, { status: 400 });
+    }
+
+    if (!isAdmin) {
+      if (allowedBranchIds.length === 0) {
+        return NextResponse.json({ error: 'Unauthorized: No branch access' }, { status: 403 });
+      }
+
+      const targetEmployee = await prisma.employee.findUnique({
+        where: { id },
+        select: { role: true, branchId: true }
+      });
+
+      if (!targetEmployee) {
+        return NextResponse.json({ error: 'Employee not found' }, { status: 404 });
+      }
+
+      if (targetEmployee.role === 'ADMIN') {
+        return NextResponse.json({ error: 'Forbidden: Super Admin access is restricted' }, { status: 403 });
+      }
+
+      if (!allowedBranchIds.includes(targetEmployee.branchId)) {
+        return NextResponse.json({ error: 'Access denied to this branch' }, { status: 403 });
+      }
     }
 
     // Prisma schema has onDelete: Cascade on EmployeeAccess and Attendance

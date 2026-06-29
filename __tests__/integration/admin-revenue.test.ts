@@ -62,7 +62,7 @@ describe('GET /api/admin/revenue', () => {
         (prisma.order.count as jest.Mock).mockResolvedValue(mockOrders.length);
         // Default: super admin session
         mockCookieStore.get.mockImplementation((name: string) => {
-            if (name === 'super_admin_session') return { name, value: 'authenticated' };
+            if (name === 'super_admin_session') return { name, value: JSON.stringify({ role: 'ADMIN' }) };
             return undefined;
         });
     });

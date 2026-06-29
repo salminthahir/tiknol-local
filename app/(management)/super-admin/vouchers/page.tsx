@@ -7,8 +7,11 @@ import { Voucher } from '@/types/voucher';
 import VoucherFormModal from '@/app/components/VoucherFormModal';
 import VoucherAnalytics from '@/app/components/VoucherAnalytics';
 import VoucherSkeleton from '@/app/components/skeletons/VoucherSkeleton';
+import AccessDenied from '@/app/components/AccessDenied';
+import { useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
 
 export default function VouchersPage() {
+    const { session, loading: sessionLoading } = useSuperAdminSession();
     const [vouchers, setVouchers] = useState<Voucher[]>([]);
     const [loading, setLoading] = useState(true);
     const [showFilters, setShowFilters] = useState(false);
@@ -19,8 +22,10 @@ export default function VouchersPage() {
     const [editVoucher, setEditVoucher] = useState<Voucher | null>(null);
 
     useEffect(() => {
+        if (sessionLoading) return;
+        if (!session || session.role !== 'ADMIN') return;
         fetchVouchers();
-    }, [activeFilter, typeFilter]);
+    }, [activeFilter, typeFilter, sessionLoading, session]);
 
     const fetchVouchers = async () => {
         try {
@@ -136,6 +141,14 @@ export default function VouchersPage() {
         fetchVouchers();
         handleModalClose();
     };
+
+    if (sessionLoading) {
+        return <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] p-6" />;
+    }
+
+    if (!session || session.role !== 'ADMIN') {
+        return <AccessDenied />;
+    }
 
     return (
         <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] text-slate-900 dark:text-white font-sans p-6 lg:p-10 transition-colors">

@@ -13,16 +13,18 @@ import {
     LogOut,
     Building2
 } from 'lucide-react';
-import { useState } from 'react';
 import { ThemeToggle } from '@/app/components/ThemeToggle';
+import { SuperAdminSessionProvider, useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
 
-export default function SuperAdminLayout({
+function SuperAdminLayoutContent({
     children,
 }: {
     children: React.ReactNode;
 }) {
     const pathname = usePathname();
     const router = useRouter();
+    const { session } = useSuperAdminSession();
+    const isSuperAdmin = session?.role === 'ADMIN';
 
     // Hide sidebar/mobile nav on login page
     if (pathname === '/super-admin/login') {
@@ -32,11 +34,11 @@ export default function SuperAdminLayout({
     const menuItems = [
         { href: '/super-admin/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
         { href: '/super-admin/revenue', label: 'Revenue Analytics', icon: <TrendingUp size={20} /> },
-        { href: '/super-admin/branches', label: 'Branch Management', icon: <Building2 size={20} /> },
-        { href: '/super-admin/vouchers', label: 'Voucher Manager', icon: <Ticket size={20} /> },
+        { href: '/super-admin/branches', label: 'Branch Management', icon: <Building2 size={20} />, superAdminOnly: true },
+        { href: '/super-admin/vouchers', label: 'Voucher Manager', icon: <Ticket size={20} />, superAdminOnly: true },
         { href: '/super-admin/employees', label: 'Employee & Access', icon: <Users size={20} /> },
         { href: '/super-admin/attendance', label: 'Attendance Log', icon: <Clock size={20} /> },
-        { href: '/super-admin/settings', label: 'System Settings', icon: <Settings size={20} /> },
+        { href: '/super-admin/settings', label: 'System Settings', icon: <Settings size={20} />, superAdminOnly: true },
     ];
 
     const handleLogout = async () => {
@@ -66,7 +68,7 @@ export default function SuperAdminLayout({
 
                 {/* Navigation */}
                 <nav className="flex-1 px-4 py-4 space-y-1 overflow-y-auto">
-                    {menuItems.map((item) => {
+                    {menuItems.filter((item) => isSuperAdmin || !item.superAdminOnly).map((item) => {
                         const isActive = pathname === item.href;
                         return (
                             <Link
@@ -96,11 +98,16 @@ export default function SuperAdminLayout({
                 <div className="p-4 border-t border-[#333]">
                     <div className="bg-[#1A1A1A] rounded-xl p-3 flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-[#333] flex items-center justify-center font-bold text-[#FFBF00]">
-                            AD
+                            {(session?.name || 'Admin User')
+                                .split(' ')
+                                .map((chunk) => chunk[0])
+                                .join('')
+                                .slice(0, 2)
+                                .toUpperCase()}
                         </div>
                         <div className="flex-1 min-w-0">
-                            <p className="text-sm font-bold text-white truncate">Admin User</p>
-                            <p className="text-xs text-gray-500 truncate">Super Access</p>
+                            <p className="text-sm font-bold text-white truncate">{session?.name || 'Admin User'}</p>
+                            <p className="text-xs text-gray-500 truncate">{isSuperAdmin ? 'Super Admin' : 'Manager'}</p>
                         </div>
                         <button onClick={handleLogout} className="text-gray-500 hover:text-white transition-colors" title="Logout">
                             <LogOut size={18} />
@@ -116,14 +123,33 @@ export default function SuperAdminLayout({
             <main className="flex-1 min-w-0 overflow-x-hidden mb-20 md:mb-0 md:ml-64">
                 {/* Mobile Header Trigger */}
                 <div className="md:hidden p-4 bg-black flex justify-between items-center sticky top-0 z-40 border-b border-[#222]">
-                    <h1 className="font-black italic text-xl text-white">
-                        <span className="text-[#FFBF00]">.</span>NOL <span className="text-xs font-normal tracking-widest text-gray-400">ADMIN</span>
-                    </h1>
+                    <div>
+                        <h1 className="font-black italic text-xl text-white">
+                            <span className="text-[#FFBF00]">.</span>NOL <span className="text-xs font-normal tracking-widest text-gray-400">ADMIN</span>
+                        </h1>
+                        {session?.name && (
+                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">
+                                {session.name}
+                            </p>
+                        )}
+                    </div>
                     <ThemeToggle />
                 </div>
 
                 {children}
             </main>
         </div>
+    );
+}
+
+export default function SuperAdminLayout({
+    children,
+}: {
+    children: React.ReactNode;
+}) {
+    return (
+        <SuperAdminSessionProvider>
+            <SuperAdminLayoutContent>{children}</SuperAdminLayoutContent>
+        </SuperAdminSessionProvider>
     );
 }

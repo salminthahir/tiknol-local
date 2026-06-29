@@ -1,8 +1,17 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getManagementSession, isSuperAdmin } from '@/lib/managementSession';
 
 export async function GET() {
     try {
+        const session = await getManagementSession();
+        if (!session) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        if (!isSuperAdmin(session)) {
+            return NextResponse.json({ error: 'Forbidden: Super Admin only' }, { status: 403 });
+        }
+
         const settings = await prisma.settings.findFirst();
         return NextResponse.json(settings || {
             adminName: 'Super Admin'
@@ -14,6 +23,14 @@ export async function GET() {
 
 export async function POST(request: Request) {
     try {
+        const session = await getManagementSession();
+        if (!session) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        if (!isSuperAdmin(session)) {
+            return NextResponse.json({ error: 'Forbidden: Super Admin only' }, { status: 403 });
+        }
+
         const body = await request.json();
         const {
             adminName,

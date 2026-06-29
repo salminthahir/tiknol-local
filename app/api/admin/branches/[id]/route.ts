@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { cookies } from "next/headers";
+import { getManagementSession, isSuperAdmin } from "@/lib/managementSession";
 
 export const runtime = 'nodejs';
 
 // PUT: Update branch
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
     try {
-        const cookieStore = await cookies();
-        const superAdminSession = cookieStore.get('super_admin_session');
-        if (!superAdminSession) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        const session = await getManagementSession();
+        if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        if (!isSuperAdmin(session)) return NextResponse.json({ error: "Forbidden: Super Admin only" }, { status: 403 });
 
         const { id } = params;
         const body = await request.json();
@@ -39,9 +39,9 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 // DELETE: Delete branch (Soft delete / Hard delete check constraints)
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
     try {
-        const cookieStore = await cookies();
-        const superAdminSession = cookieStore.get('super_admin_session');
-        if (!superAdminSession) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        const session = await getManagementSession();
+        if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        if (!isSuperAdmin(session)) return NextResponse.json({ error: "Forbidden: Super Admin only" }, { status: 403 });
 
         const { id } = params;
 

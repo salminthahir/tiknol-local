@@ -10,16 +10,19 @@ import {
     Users,
     Settings
 } from 'lucide-react';
+import { useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
 
 export default function SuperAdminMobileNav() {
     const pathname = usePathname();
+    const { session } = useSuperAdminSession();
+    const isSuperAdmin = session?.role === 'ADMIN';
 
     const links = [
         { href: '/super-admin/dashboard', label: 'Home', icon: <LayoutDashboard size={20} /> },
         { href: '/super-admin/revenue', label: 'Revenue', icon: <TrendingUp size={20} /> },
-        { href: '/super-admin/manage', label: 'Manage', icon: <Building2 size={20} /> },
+        { href: '/super-admin/manage', label: 'Manage', icon: <Building2 size={20} />, superAdminOnly: true },
         { href: '/super-admin/team', label: 'Team', icon: <Users size={20} /> },
-        { href: '/super-admin/settings', label: 'Config', icon: <Settings size={20} /> },
+        { href: '/super-admin/settings', label: 'Config', icon: <Settings size={20} />, superAdminOnly: true },
     ];
 
     // Check if a nav link is active — supports sub-pages for hub tabs
@@ -42,7 +45,7 @@ export default function SuperAdminMobileNav() {
         <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden pb-safe">
             <div className="bg-[#111] border-t border-[#333] px-2 pb-5 pt-2 shadow-[0_-10px_40px_rgba(0,0,0,0.5)]">
                 <nav className="flex justify-between items-center sm:justify-around">
-                    {links.map((link) => {
+                    {links.filter((link) => isSuperAdmin || !link.superAdminOnly).map((link) => {
                         const isActive = isLinkActive(link.href);
 
                         return (

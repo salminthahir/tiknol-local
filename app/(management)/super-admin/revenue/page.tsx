@@ -26,6 +26,7 @@ import {
     Store
 } from 'lucide-react';
 import DashboardSkeleton from '@/app/components/skeletons/DashboardSkeleton';
+import { useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
 
 // --- TIPE DATA ---
 type TransactionItem = {
@@ -69,6 +70,7 @@ type Branch = {
 };
 
 export default function RevenuePage() {
+    const { session, loading: sessionLoading } = useSuperAdminSession();
     const [data, setData] = useState<RevenueData | null>(null);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState('TODAY'); // TODAY, 7DAYS, 30DAYS
@@ -85,19 +87,23 @@ export default function RevenuePage() {
 
     // --- FETCH BRANCHES ---
     useEffect(() => {
+        if (sessionLoading || !session) return;
         const fetchBranches = async () => {
             try {
-                const res = await fetch('/api/branches');
+                const res = await fetch('/api/admin/branches');
                 if (res.ok) {
                     const data = await res.json();
                     setBranches(data);
+                    if (session.role !== 'ADMIN') {
+                        setSelectedBranch((prev) => (prev === 'ALL' && data?.[0]?.id ? data[0].id : prev));
+                    }
                 }
             } catch (error) {
                 console.error("Failed to fetch branches:", error);
             }
         };
         fetchBranches();
-    }, []);
+    }, [sessionLoading, session]);
 
     // --- FETCH MAIN DATA ---
     const fetchData = async (targetFilter: string, targetDate?: string, targetBranch?: string) => {
@@ -145,24 +151,28 @@ export default function RevenuePage() {
     };
 
     useEffect(() => {
+        if (sessionLoading || !session) return;
+        if (!selectedBranch && session.role !== 'ADMIN') return;
         setLoading(true);
         fetchData(filter, undefined, selectedBranch).then(d => {
             setData(d);
             setLoading(false);
         });
-    }, [filter, selectedBranch]);
+    }, [filter, selectedBranch, sessionLoading, session]);
 
     useEffect(() => {
         if (!selectedDate) {
             setDailyData(null);
             return;
         }
+        if (sessionLoading || !session) return;
+        if (!selectedBranch && session.role !== 'ADMIN') return;
         setLoadingDaily(true);
         fetchData('', selectedDate, selectedBranch).then(d => {
             setDailyData(d);
             setLoadingDaily(false);
         });
-    }, [selectedDate, selectedBranch]);
+    }, [selectedDate, selectedBranch, sessionLoading, session]);
 
     // --- HELPERS ---
     const formatMoney = (n: number) => "IDR " + (n / 1000).toLocaleString('id-ID') + "K";
@@ -205,7 +215,7 @@ export default function RevenuePage() {
                             onChange={(e) => setSelectedBranch(e.target.value)}
                             className="bg-white dark:bg-[#1A1A1A] border border-gray-200 dark:border-[#333] rounded-lg px-3 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-[#FFBF00] min-w-[200px]"
                         >
-                            <option value="ALL">All Branches</option>
+                            {session?.role === 'ADMIN' && <option value="ALL">All Branches</option>}
                             {branches.map(branch => (
                                 <option key={branch.id} value={branch.id}>{branch.name}</option>
                             ))}

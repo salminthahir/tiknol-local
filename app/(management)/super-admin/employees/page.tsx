@@ -6,6 +6,7 @@ import {
     MoreHorizontal, SmartphoneNfc, Trash2, Edit, AlertTriangle, Store
 } from 'lucide-react';
 import EmployeeSkeleton from '@/app/components/skeletons/EmployeeSkeleton';
+import { useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
 
 // --- TYPES ---
 interface Employee {
@@ -26,6 +27,9 @@ interface Employee {
 
 
 export default function EmployeesPage() {
+    const { session, loading: sessionLoading } = useSuperAdminSession();
+    const isSuperAdminSession = session?.role === 'ADMIN';
+
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [branches, setBranches] = useState<any[]>([]); // Branch List
     const [selectedBranch, setSelectedBranch] = useState<string>('ALL'); // Filter State
@@ -94,12 +98,23 @@ export default function EmployeesPage() {
 
     // Fetch Branches
     useEffect(() => {
-        fetch('/api/branches').then(res => res.json()).then(data => setBranches(Array.isArray(data) ? data : []));
-    }, []);
+        if (sessionLoading || !session) return;
+        fetch('/api/admin/branches')
+            .then(res => res.json())
+            .then(data => {
+                const list = Array.isArray(data) ? data : [];
+                setBranches(list);
+                if (!isSuperAdminSession) {
+                    setSelectedBranch((prev) => (prev === 'ALL' && list[0]?.id ? list[0].id : prev));
+                }
+            });
+    }, [sessionLoading, session, isSuperAdminSession]);
 
     useEffect(() => {
+        if (sessionLoading || !session) return;
+        if (!selectedBranch && !isSuperAdminSession) return;
         fetchEmployees();
-    }, [selectedBranch]);
+    }, [selectedBranch, sessionLoading, session, isSuperAdminSession]);
 
     // --- HANDLES ---
     // --- HANDLES ---
@@ -141,34 +156,38 @@ export default function EmployeesPage() {
             //    - Call PATCH UPDATE_ACCESS
             // 2. If Create: POST (handles all)
 
-            let res;
-            if (editingId) {
-                // 1. Update Profile
-                const resProfile = await fetch(url, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        id: formData.id, oldId: editingId, action: 'UPDATE_PROFILE',
-                        name: formData.name, whatsapp: formData.whatsapp, role: formData.role, pin: formData.pin, branchId: formData.branchId
-                    })
-                });
+                let res;
+                if (editingId) {
+                    // 1. Update Profile
+                    const resProfile = await fetch(url, {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            id: formData.id, oldId: editingId, action: 'UPDATE_PROFILE',
+                            name: formData.name, whatsapp: formData.whatsapp, role: formData.role, pin: formData.pin, branchId: formData.branchId
+                        })
+                    });
 
-                if (!resProfile.ok) throw new Error('Failed to update profile');
+                    if (!resProfile.ok) throw new Error('Failed to update profile');
 
-                // 2. Update Access
-                res = await fetch(url, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        id: formData.id, // Use new ID
-                        action: 'UPDATE_ACCESS',
-                        branchId: formData.branchId, // Redundant but safe
-                        isGlobalAccess: formData.isGlobalAccess,
-                        accessibleBranchIds: formData.accessibleBranchIds
-                    })
-                });
+                    if (isSuperAdminSession) {
+                        // 2. Update Access (Super Admin only)
+                        res = await fetch(url, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                id: formData.id, // Use new ID
+                                action: 'UPDATE_ACCESS',
+                                branchId: formData.branchId, // Redundant but safe
+                                isGlobalAccess: formData.isGlobalAccess,
+                                accessibleBranchIds: formData.accessibleBranchIds
+                            })
+                        });
+                    } else {
+                        res = resProfile;
+                    }
 
-            } else {
+                } else {
                 // Create
                 res = await fetch(url, {
                     method: 'POST',
@@ -264,10 +283,11 @@ export default function EmployeesPage() {
     const filteredEmployees = employees.filter(emp => {
         const matchesSearch = emp.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
             emp.id.toLowerCase().includes(searchQuery.toLowerCase());
-        const isSuperAdmin = emp.role === 'ADMIN' || emp.role === 'MANAGER';
+        const isPrivilegedRole = emp.role === 'ADMIN' || emp.role === 'MANAGER';
 
-        if (activeTab === 'ADMIN') return isSuperAdmin && matchesSearch;
-        return !isSuperAdmin && matchesSearch; // Staff Tab
+        if (activeTab === 'ADMIN') return isPrivilegedRole && matchesSearch;
+        if (isSuperAdminSession) return !isPrivilegedRole && matchesSearch;
+        return emp.role !== 'ADMIN' && matchesSearch;
     });
 
     const openModal = (emp?: Employee) => {
@@ -283,13 +303,15 @@ export default function EmployeesPage() {
                 isGlobalAccess: emp.isGlobalAccess || false,
                 accessibleBranchIds: emp.accessibleBranches?.map(b => b.branchId) || []
             });
-            if (emp.role === 'ADMIN' || emp.role === 'MANAGER') setActiveTab('ADMIN');
+            if (isSuperAdminSession && (emp.role === 'ADMIN' || emp.role === 'MANAGER')) setActiveTab('ADMIN');
         } else {
             console.log("Opening New Member modal");
             setEditingId(null);
             const defaultRole = activeTab === 'ADMIN' ? 'ADMIN' : 'STAFF';
             // Pre-select first branch if available
-            const defaultBranch = branches.length > 0 ? branches[0].id : '';
+            const defaultBranch = selectedBranch !== 'ALL'
+                ? selectedBranch
+                : (branches.length > 0 ? branches[0].id : '');
 
             setFormData({
                 id: '', name: '', whatsapp: '', role: defaultRole, pin: '',
@@ -330,13 +352,15 @@ export default function EmployeesPage() {
                     All Staff
                     {activeTab === 'STAFF' && <div className="absolute bottom-0 left-0 w-full h-1 bg-[#FFBF00] rounded-t-full"></div>}
                 </button>
-                <button
-                    onClick={() => setActiveTab('ADMIN')}
-                    className={`pb-4 px-4 text-sm font-bold transition-all relative ${activeTab === 'ADMIN' ? 'text-black dark:text-white' : 'text-gray-400 hover:text-gray-600'}`}
-                >
-                    Super Admins & Managers
-                    {activeTab === 'ADMIN' && <div className="absolute bottom-0 left-0 w-full h-1 bg-[#FFBF00] rounded-t-full"></div>}
-                </button>
+                {isSuperAdminSession && (
+                    <button
+                        onClick={() => setActiveTab('ADMIN')}
+                        className={`pb-4 px-4 text-sm font-bold transition-all relative ${activeTab === 'ADMIN' ? 'text-black dark:text-white' : 'text-gray-400 hover:text-gray-600'}`}
+                    >
+                        Super Admins & Managers
+                        {activeTab === 'ADMIN' && <div className="absolute bottom-0 left-0 w-full h-1 bg-[#FFBF00] rounded-t-full"></div>}
+                    </button>
+                )}
             </div>
 
             {loading ? (
@@ -365,7 +389,7 @@ export default function EmployeesPage() {
                                 onChange={(e) => setSelectedBranch(e.target.value)}
                                 className="bg-transparent font-bold text-sm outline-none w-full dark:text-white cursor-pointer"
                             >
-                                <option value="ALL">All Branches</option>
+                                {isSuperAdminSession && <option value="ALL">All Branches</option>}
                                 {branches.map((b: any) => (
                                     <option key={b.id} value={b.id}>{b.name}</option>
                                 ))}
@@ -528,48 +552,50 @@ export default function EmployeesPage() {
                             </div>
 
                             {/* ACCESS CONTROL */}
-                            <div className="p-4 rounded-xl border border-gray-100 dark:border-[#222] bg-gray-50/50 dark:bg-[#1A1A1A]/50 space-y-4">
-                                <div className="flex items-center justify-between">
-                                    <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Global Access</label>
-                                    <button
-                                        type="button"
-                                        onClick={() => setFormData(prev => ({ ...prev, isGlobalAccess: !prev.isGlobalAccess }))}
-                                        className={`w-12 h-6 rounded-full transition-colors flex items-center px-1 ${formData.isGlobalAccess ? 'bg-[#FFBF00]' : 'bg-gray-300 dark:bg-gray-600'}`}
-                                    >
-                                        <div className={`w-4 h-4 bg-white rounded-full transition-transform ${formData.isGlobalAccess ? 'translate-x-6' : 'translate-x-0'}`} />
-                                    </button>
-                                </div>
-                                <p className="text-[10px] text-gray-400">
-                                    {formData.isGlobalAccess
-                                        ? "This employee can access ALL branches."
-                                        : "Select specific branches this employee can access besides their home branch."}
-                                </p>
-
-                                {!formData.isGlobalAccess && (
-                                    <div className="space-y-2 max-h-32 overflow-y-auto pr-2 custom-scrollbar">
-                                        {branches.filter((b: any) => b.id !== formData.branchId).map((branch: any) => (
-                                            <label key={branch.id} className="flex items-center gap-3 p-2 hover:bg-white dark:hover:bg-[#222] rounded-lg cursor-pointer transition-colors">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={formData.accessibleBranchIds?.includes(branch.id)}
-                                                    onChange={(e) => {
-                                                        const checked = e.target.checked;
-                                                        setFormData(prev => ({
-                                                            ...prev,
-                                                            accessibleBranchIds: checked
-                                                                ? [...(prev.accessibleBranchIds || []), branch.id]
-                                                                : (prev.accessibleBranchIds || []).filter(id => id !== branch.id)
-                                                        }));
-                                                    }}
-                                                    className="w-4 h-4 rounded border-gray-300 text-[#FFBF00] focus:ring-[#FFBF00]"
-                                                />
-                                                <span className="text-xs font-bold">{branch.name}</span>
-                                            </label>
-                                        ))}
-                                        {branches.length === 0 && <p className="text-xs text-red-500">No branches available.</p>}
+                            {isSuperAdminSession && (
+                                <div className="p-4 rounded-xl border border-gray-100 dark:border-[#222] bg-gray-50/50 dark:bg-[#1A1A1A]/50 space-y-4">
+                                    <div className="flex items-center justify-between">
+                                        <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Global Access</label>
+                                        <button
+                                            type="button"
+                                            onClick={() => setFormData(prev => ({ ...prev, isGlobalAccess: !prev.isGlobalAccess }))}
+                                            className={`w-12 h-6 rounded-full transition-colors flex items-center px-1 ${formData.isGlobalAccess ? 'bg-[#FFBF00]' : 'bg-gray-300 dark:bg-gray-600'}`}
+                                        >
+                                            <div className={`w-4 h-4 bg-white rounded-full transition-transform ${formData.isGlobalAccess ? 'translate-x-6' : 'translate-x-0'}`} />
+                                        </button>
                                     </div>
-                                )}
-                            </div>
+                                    <p className="text-[10px] text-gray-400">
+                                        {formData.isGlobalAccess
+                                            ? "This employee can access ALL branches."
+                                            : "Select specific branches this employee can access besides their home branch."}
+                                    </p>
+
+                                    {!formData.isGlobalAccess && (
+                                        <div className="space-y-2 max-h-32 overflow-y-auto pr-2 custom-scrollbar">
+                                            {branches.filter((b: any) => b.id !== formData.branchId).map((branch: any) => (
+                                                <label key={branch.id} className="flex items-center gap-3 p-2 hover:bg-white dark:hover:bg-[#222] rounded-lg cursor-pointer transition-colors">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={formData.accessibleBranchIds?.includes(branch.id)}
+                                                        onChange={(e) => {
+                                                            const checked = e.target.checked;
+                                                            setFormData(prev => ({
+                                                                ...prev,
+                                                                accessibleBranchIds: checked
+                                                                    ? [...(prev.accessibleBranchIds || []), branch.id]
+                                                                    : (prev.accessibleBranchIds || []).filter(id => id !== branch.id)
+                                                            }));
+                                                        }}
+                                                        className="w-4 h-4 rounded border-gray-300 text-[#FFBF00] focus:ring-[#FFBF00]"
+                                                    />
+                                                    <span className="text-xs font-bold">{branch.name}</span>
+                                                </label>
+                                            ))}
+                                            {branches.length === 0 && <p className="text-xs text-red-500">No branches available.</p>}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
 
                             {/* Role Selection */}
                             <div className="space-y-2">
@@ -582,7 +608,7 @@ export default function EmployeesPage() {
                                 >
                                     <option value="STAFF">STAFF</option>
                                     <option value="MANAGER">MANAGER</option>
-                                    <option value="ADMIN">ADMIN (Super Access)</option>
+                                    {isSuperAdminSession && <option value="ADMIN">ADMIN (Super Access)</option>}
                                 </select>
                             </div>
 

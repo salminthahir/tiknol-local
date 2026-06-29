@@ -36,7 +36,7 @@ describe('GET /api/admin/orders', () => {
 
     it('should return all orders for super admin', async () => {
         mockCookieStore.get.mockImplementation((name: string) => {
-            if (name === 'super_admin_session') return { name, value: 'authenticated' };
+            if (name === 'super_admin_session') return { name, value: JSON.stringify({ role: 'ADMIN' }) };
             return undefined;
         });
 
@@ -109,7 +109,7 @@ describe('GET /api/admin/orders', () => {
 
     it('should filter by branchId query param for super admin', async () => {
         mockCookieStore.get.mockImplementation((name: string) => {
-            if (name === 'super_admin_session') return { name, value: 'authenticated' };
+            if (name === 'super_admin_session') return { name, value: JSON.stringify({ role: 'ADMIN' }) };
             return undefined;
         });
 

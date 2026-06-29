@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react';
 import { Plus, Search, MapPin, Edit, Trash2, Building2 } from 'lucide-react';
 import BranchFormModal from '@/components/BranchFormModal';
 import { Branch } from '@/components/BranchSelector';
+import AccessDenied from '@/app/components/AccessDenied';
+import { useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
 
 export default function BranchManagementPage() {
     const [branches, setBranches] = useState<Branch[]>([]);
@@ -11,6 +13,7 @@ export default function BranchManagementPage() {
     const [search, setSearch] = useState('');
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
+    const { session, loading: sessionLoading } = useSuperAdminSession();
 
     const fetchBranches = async () => {
         setLoading(true);
@@ -31,8 +34,10 @@ export default function BranchManagementPage() {
     };
 
     useEffect(() => {
+        if (sessionLoading) return;
+        if (!session || session.role !== 'ADMIN') return;
         fetchBranches();
-    }, []);
+    }, [sessionLoading, session]);
 
     const handleDelete = async (id: string) => {
         if (!confirm('Apakah anda yakin ingin menghapus cabang ini? Data yang terkait mungkin akan terpengaruh.')) return;
@@ -54,6 +59,14 @@ export default function BranchManagementPage() {
         b.name.toLowerCase().includes(search.toLowerCase()) ||
         b.code.toLowerCase().includes(search.toLowerCase())
     );
+
+    if (sessionLoading) {
+        return <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] p-6" />;
+    }
+
+    if (!session || session.role !== 'ADMIN') {
+        return <AccessDenied />;
+    }
 
     return (
         <div className="p-6 md:p-8 max-w-7xl mx-auto">

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { verifyStaffSession } from '@/lib/session';
 
 export const runtime = 'nodejs';
 
@@ -14,7 +15,12 @@ export async function GET() {
             return NextResponse.json({ authenticated: false }, { status: 401 });
         }
 
-        const session = JSON.parse(sessionCookie.value);
+        // Verify JWT
+        const session = await verifyStaffSession(sessionCookie.value);
+        
+        if (!session) {
+            return NextResponse.json({ authenticated: false }, { status: 401 });
+        }
 
         return NextResponse.json({
             authenticated: true,

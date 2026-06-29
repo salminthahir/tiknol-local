@@ -41,16 +41,16 @@ describe('POST /api/auth/super-admin/login', () => {
     });
 
     it('should login with valid Master PIN', async () => {
+        (prisma.employee.findFirst as jest.Mock).mockResolvedValue(null);
         const response = await POST(makeRequest({ pin: '123456' }));
         const data = await response.json();
 
         expect(response.status).toBe(200);
         expect(data.success).toBe(true);
-        expect(mockCookieStore.set).toHaveBeenCalledWith(
-            'super_admin_session',
-            'authenticated',
-            expect.objectContaining({ httpOnly: true })
-        );
+        const setArgs = (mockCookieStore.set as jest.Mock).mock.calls[0];
+        const sessionValue = setArgs?.[1];
+        const parsed = JSON.parse(sessionValue);
+        expect(parsed.role).toBe('ADMIN');
     });
 
     it('should login with valid Admin Employee PIN', async () => {
@@ -87,7 +87,7 @@ describe('POST /api/auth/super-admin/login', () => {
         expect(data.message).toBe('PIN is required');
     });
 
-    it('should check Employee table only if Master PIN does not match', async () => {
+    it('should check Employee table for matching PIN', async () => {
         (prisma.employee.findFirst as jest.Mock).mockResolvedValue(null);
 
         await POST(makeRequest({ pin: 'wrong_pin' }));
@@ -96,7 +96,7 @@ describe('POST /api/auth/super-admin/login', () => {
             expect.objectContaining({
                 where: expect.objectContaining({
                     pin: 'wrong_pin',
-                    role: 'ADMIN',
+                    role: { in: ['ADMIN', 'MANAGER'] },
                     isActive: true,
                 }),
             })

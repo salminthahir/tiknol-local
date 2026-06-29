@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
+import { signStaffSession } from '@/lib/session';
 
 // API ini dipanggil SETELAH login sukses di Client (Supabase/Credentials)
 // Tujuannya: Membuat Secure Cookie agar Middleware bisa melindungi API
@@ -13,9 +14,23 @@ export async function POST(request: Request) {
 
         const cookieStore = await cookies();
 
+        const sessionPayload = {
+            userId,
+            name: email || 'User',
+            role: role || 'STAFF',
+            isStaff: true as const,
+            branchId: '',
+            branchName: 'Unknown',
+            isGlobalAccess: false,
+            additionalAccess: []
+        };
+
+        // Sign JWT
+        const jwt = await signStaffSession(sessionPayload);
+
         // Set Cookie 'staff_session' yang HTTP Only (Tidak bisa diakses JS)
         // Ini menggantikan document.cookie yang tidak aman
-        cookieStore.set('staff_session', JSON.stringify({ userId, email, role: role || 'STAFF' }), {
+        cookieStore.set('staff_session', jwt, {
             httpOnly: true, // PENTING: Anti XSS
             secure: process.env.NODE_ENV === 'production',
             maxAge: 60 * 60 * 24, // 1 Hari

@@ -1,10 +1,19 @@
 // app/api/admin/vouchers/route.ts
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getManagementSession, isSuperAdmin } from '@/lib/managementSession';
 
 // GET - List all vouchers with optional filters
 export async function GET(req: NextRequest) {
     try {
+        const session = await getManagementSession();
+        if (!session) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        if (!isSuperAdmin(session)) {
+            return NextResponse.json({ error: 'Forbidden: Super Admin only' }, { status: 403 });
+        }
+
         const { searchParams } = new URL(req.url);
         const active = searchParams.get('active');
         const type = searchParams.get('type');
@@ -37,6 +46,14 @@ export async function GET(req: NextRequest) {
 // POST - Create new voucher
 export async function POST(req: NextRequest) {
     try {
+        const session = await getManagementSession();
+        if (!session) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+        if (!isSuperAdmin(session)) {
+            return NextResponse.json({ error: 'Forbidden: Super Admin only' }, { status: 403 });
+        }
+
         const data = await req.json();
 
         // Validate required fields

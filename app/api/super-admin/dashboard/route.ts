@@ -1,8 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { getAllowedBranchIds, getManagementSession, isSuperAdmin } from '@/lib/managementSession';
 
 export async function GET(req: NextRequest) {
     try {
+        const session = await getManagementSession();
+        if (!session) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        const isAdmin = isSuperAdmin(session);
+        const allowedBranchIds = isAdmin ? [] : getAllowedBranchIds(session);
+        if (!isAdmin && allowedBranchIds.length === 0) {
+            return NextResponse.json({ error: 'Unauthorized: No branch access' }, { status: 403 });
+        }
+
         const today = new Date();
         today.setHours(0, 0, 0, 0);
 
@@ -19,17 +31,20 @@ export async function GET(req: NextRequest) {
         // Let's allow query param ?period=today|month|all. Default to TODAY for operational dashboard.
 
         // METRIC 1: TODAY'S REVENUE & ORDERS
-        const todayOrders = await prisma.order.findMany({
-            where: {
-                createdAt: {
-                    gte: today,
-                    lt: tomorrow
-                },
-                status: 'PAID' // Only paid orders count for revenue
+        const orderWhere: any = {
+            createdAt: {
+                gte: today,
+                lt: tomorrow
             },
-            // include: {
-            //     paymentMethod: true 
-            // }
+            status: 'PAID' // Only paid orders count for revenue
+        };
+
+        if (!isAdmin) {
+            orderWhere.branchId = { in: allowedBranchIds };
+        }
+
+        const todayOrders = await prisma.order.findMany({
+            where: orderWhere,
         });
 
         const revenueValue = todayOrders.reduce((sum, order) => sum + order.totalAmount, 0);
@@ -41,16 +56,22 @@ export async function GET(req: NextRequest) {
 
         // METRIC 2: ACTIVE STAFF
         // Count attendance records where clockIn is today and clockOut is null
+        const attendanceWhere: any = {
+            timestamp: {
+                gte: today,
+                lt: tomorrow
+            },
+            type: 'CLOCK_IN',
+            // This logic is simplified. Ideally we find latest record per user and check if it's CLOCK_IN.
+            // But for basic count:
+        };
+
+        if (!isAdmin) {
+            attendanceWhere.branchId = { in: allowedBranchIds };
+        }
+
         const activeStaffCount = await prisma.attendance.count({
-            where: {
-                timestamp: {
-                    gte: today,
-                    lt: tomorrow
-                },
-                type: 'CLOCK_IN',
-                // This logic is simplified. Ideally we find latest record per user and check if it's CLOCK_IN.
-                // But for basic count:
-            }
+            where: attendanceWhere
         });
 
         // To be more accurate: Get unique employees clocked in today who haven't clocked out.

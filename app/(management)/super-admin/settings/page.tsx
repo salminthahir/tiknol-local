@@ -4,9 +4,12 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Save, LogOut, User, Sun, Moon } from 'lucide-react';
 import FormSkeleton from '@/app/components/skeletons/FormSkeleton';
+import AccessDenied from '@/app/components/AccessDenied';
+import { useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
 
 export default function SettingsPage() {
     const router = useRouter();
+    const { session, loading: sessionLoading } = useSuperAdminSession();
     const [settings, setSettings] = useState({
         adminName: '',
     });
@@ -16,11 +19,13 @@ export default function SettingsPage() {
     const [theme, setTheme] = useState<'light' | 'dark'>('dark');
 
     useEffect(() => {
+        if (sessionLoading) return;
+        if (!session || session.role !== 'ADMIN') return;
         fetchSettings();
         // Load theme from localStorage
         const savedTheme = localStorage.getItem('theme') as 'light' | 'dark';
         if (savedTheme) setTheme(savedTheme);
-    }, []);
+    }, [sessionLoading, session]);
 
     const fetchSettings = async () => {
         try {
@@ -76,6 +81,14 @@ export default function SettingsPage() {
         localStorage.setItem('theme', newTheme);
         document.documentElement.classList.toggle('dark', newTheme === 'dark');
     };
+
+    if (sessionLoading) {
+        return <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] p-6" />;
+    }
+
+    if (!session || session.role !== 'ADMIN') {
+        return <AccessDenied />;
+    }
 
     if (isLoading) {
         return <FormSkeleton />;

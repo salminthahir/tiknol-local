@@ -1,13 +1,25 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { cookies } from "next/headers";
+import { getAllowedBranchIds, getManagementSession, isSuperAdmin } from "@/lib/managementSession";
 
 export const runtime = 'nodejs';
 
 // GET: List all branches
 export async function GET() {
     try {
+        const session = await getManagementSession();
+        if (!session) {
+            return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const isAdmin = isSuperAdmin(session);
+        const allowedBranchIds = isAdmin ? [] : getAllowedBranchIds(session);
+        if (!isAdmin && allowedBranchIds.length === 0) {
+            return NextResponse.json({ error: "Unauthorized: No branch access" }, { status: 403 });
+        }
+
         const branches = await prisma.branch.findMany({
+            where: isAdmin ? undefined : { id: { in: allowedBranchIds } },
             orderBy: { createdAt: 'desc' }
         });
         return NextResponse.json(branches);
@@ -19,12 +31,13 @@ export async function GET() {
 // POST: Create new branch (Super Admin only - check middleware or here)
 export async function POST(request: Request) {
     try {
-        const cookieStore = await cookies();
-        const superAdminSession = cookieStore.get('super_admin_session');
-
-        // Optional: Strict check for super admin
-        if (!superAdminSession) {
+        const session = await getManagementSession();
+        if (!session) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        if (!isSuperAdmin(session)) {
+            return NextResponse.json({ error: "Forbidden: Super Admin only" }, { status: 403 });
         }
 
         const body = await request.json();

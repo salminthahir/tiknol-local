@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+
+const VALID_CATEGORIES = ['COFFEE', 'NON-COFFEE', 'SNACK', 'MEALS'];
 
 export const runtime = 'nodejs';
 
@@ -35,7 +38,7 @@ export async function GET(request: Request) {
         const pb = p.productBranches?.[0];
         return {
           ...p,
-          price: pb?.branchPrice ?? p.price,
+          price: pb?.branchPrice, // NO FALLBACK
           isAvailable: pb?.isAvailable ?? true,
           productBranches: p.productBranches
         };
@@ -61,6 +64,10 @@ export async function POST(request: Request) {
 
     if (!body.name || !body.price) {
       return NextResponse.json({ error: "Nama dan Harga wajib diisi" }, { status: 400 });
+    }
+
+    if (body.category && !VALID_CATEGORIES.includes(body.category)) {
+      return NextResponse.json({ error: "Kategori tidak valid" }, { status: 400 });
     }
 
     const newProduct = await prisma.product.create({
@@ -92,7 +99,7 @@ export async function POST(request: Request) {
             branchId: b.id,
             // Use config if exists, otherwise default to FALSE (fix for showing in all branches)
             isAvailable: config ? config.isAvailable : false,
-            branchPrice: config?.branchPrice ? Number(config.branchPrice) : null
+            branchPrice: config?.branchPrice ? Number(config.branchPrice) : Number(body.price) // Use body.price as pre-fill default
           };
         });
 
@@ -125,31 +132,18 @@ export async function PUT(request: Request) {
           productId_branchId: { productId: id, branchId }
         },
         update: {
-          branchPrice: branchPrice !== null && branchPrice !== undefined ? Number(branchPrice) : null,
+          branchPrice: branchPrice !== null && branchPrice !== undefined ? Number(branchPrice) : 0, // Should be passed by frontend
           isAvailable: data.isAvailable !== undefined ? data.isAvailable : true
         },
         create: {
           productId: id,
           branchId,
-          branchPrice: branchPrice !== null && branchPrice !== undefined ? Number(branchPrice) : null,
+          branchPrice: branchPrice !== null && branchPrice !== undefined ? Number(branchPrice) : 0,
           isAvailable: data.isAvailable !== undefined ? data.isAvailable : true
         }
       });
 
-      // Also update base product fields if provided
-      if (data.name || data.price || data.category || data.image !== undefined) {
-        const updateData: any = {};
-        if (data.name) updateData.name = data.name;
-        if (data.price) updateData.price = Number(data.price);
-        if (data.category) updateData.category = data.category;
-        if (data.image !== undefined) updateData.image = data.image;
-        if (data.hasCustomization !== undefined) updateData.hasCustomization = data.hasCustomization;
-        if (data.customizationOptions !== undefined) updateData.customizationOptions = data.customizationOptions;
-
-        if (Object.keys(updateData).length > 0) {
-          await prisma.product.update({ where: { id }, data: updateData });
-        }
-      }
+      // NO LONGER UPDATING BASE PRODUCT FIELDS HERE TO PREVENT CONTAMINATION
 
       const updated = await (prisma as any).product.findUnique({
         where: { id },
@@ -164,6 +158,24 @@ export async function PUT(request: Request) {
     }
 
     // Standard product update (no branch context)
+    if (data.category && !VALID_CATEGORIES.includes(data.category)) {
+      return NextResponse.json({ error: "Kategori tidak valid" }, { status: 400 });
+    }
+
+    // Handle Orphan Image Deletion
+    let oldImageToDelete: string | null = null;
+    if (data.image !== undefined) { // Only checking if image is part of the update payload
+        const oldProduct = await prisma.product.findUnique({
+            where: { id },
+            select: { image: true }
+        });
+        
+        // If there is an old image, and it's different from the new image, delete it
+        if (oldProduct?.image && oldProduct.image !== data.image) {
+            oldImageToDelete = oldProduct.image;
+        }
+    }
+
     // Remove fields that are NOT direct Product model columns
     const { isAvailable, productBranches, ...productData } = data;
 
@@ -182,26 +194,68 @@ export async function PUT(request: Request) {
           productId: id,
           branchId: pb.branchId,
           isAvailable: pb.isAvailable ?? true,
-          branchPrice: pb.branchPrice ? Number(pb.branchPrice) : null,
+          branchPrice: pb.branchPrice ? Number(pb.branchPrice) : 0, // required field now
         })),
         skipDuplicates: true,
       });
     }
 
+    // Delete the old image from Supabase Storage asynchronously if needed
+    if (oldImageToDelete) {
+        try {
+            const urlParts = oldImageToDelete.split('/');
+            const filename = urlParts[urlParts.length - 1];
+            if (filename) {
+                console.log(`[Products API] Deleting orphan image: ${filename}`);
+                await supabaseAdmin.storage.from('product-images').remove([filename]);
+            }
+        } catch (storageErr) {
+            console.error("[Products API] Failed to delete orphan image:", storageErr);
+        }
+    }
+
     return NextResponse.json(updatedProduct);
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'P2025') {
+       return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
+    }
     console.error("Error updating product:", error);
     return NextResponse.json({ error: "Gagal update" }, { status: 500 });
   }
 }
 
-// 4. DELETE: Untuk Hapus Menu
 export async function DELETE(request: Request) {
   try {
     const { id } = await request.json();
+    
+    // Fetch product to get the image URL before deleting
+    const product = await prisma.product.findUnique({
+        where: { id },
+        select: { image: true }
+    });
+
     await prisma.product.delete({ where: { id } });
+
+    // Delete image from Supabase Storage
+    if (product?.image) {
+        try {
+            const urlParts = product.image.split('/');
+            const filename = urlParts[urlParts.length - 1];
+            if (filename) {
+                console.log(`[Products API] Deleting image for deleted product: ${filename}`);
+                await supabaseAdmin.storage.from('product-images').remove([filename]);
+            }
+        } catch (storageErr) {
+            console.error("[Products API] Failed to delete image:", storageErr);
+        }
+    }
+
     return NextResponse.json({ success: true });
-  } catch (error) {
+  } catch (error: any) {
+    if (error.code === 'P2025') {
+       return NextResponse.json({ error: "Produk tidak ditemukan atau sudah dihapus." }, { status: 404 });
+    }
+    console.error("Error deleting product:", error);
     return NextResponse.json({ error: "Gagal hapus" }, { status: 500 });
   }
 }

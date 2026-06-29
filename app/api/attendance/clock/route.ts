@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { writeFile, mkdir } from 'fs/promises';
-import path from 'path';
+import { supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { employeeId, type, photoBase64, latitude, longitude, deviceId } = body;
+
+    // ... (rest of validate logic remains same up to processing image)
 
     if (!employeeId || !type || !photoBase64 || !deviceId) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
@@ -64,9 +65,6 @@ export async function POST(request: Request) {
         }, { status: 403 });
       }
     } else {
-      // Fallback or Error if branch has no location set?
-      // For now, let's allow but log warning or return error if strict.
-      // Assuming all branches must have location.
       console.warn(`[Attendance] Branch ${branch?.name} has no location set. Skipping geofencing.`);
     }
 
@@ -75,18 +73,28 @@ export async function POST(request: Request) {
     const base64Data = photoBase64.replace(/^data:image\/\w+;base64,/, "");
     const buffer = Buffer.from(base64Data, 'base64');
 
-    const filename = `att-${employee.name.replace(/\s+/g, '_')}-${Date.now()}.jpg`;
-    const uploadDir = path.join(process.cwd(), 'public/uploads/attendance');
+    const safeName = employee.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+    const filename = `att-${safeName}-${Date.now()}.jpg`;
 
-    try {
-      await mkdir(uploadDir, { recursive: true });
-    } catch (e) {
-      // Dir exists
+    // Upload to Supabase Storage (Bucket: attendance-photos)
+    const { data: uploadData, error: uploadError } = await supabaseAdmin
+        .storage
+        .from('attendance-photos')
+        .upload(filename, buffer, {
+            contentType: 'image/jpeg',
+            upsert: false
+        });
+
+    if (uploadError) {
+        console.error('Supabase Attendance Upload Error:', uploadError);
+        return NextResponse.json({ error: 'Failed to upload photo to cloud storage' }, { status: 500 });
     }
 
-    const filepath = path.join(uploadDir, filename);
-    await writeFile(filepath, buffer);
-    const photoUrl = `/uploads/attendance/${filename}`;
+    // Get Public URL
+    const { data: { publicUrl: photoUrl } } = supabaseAdmin
+        .storage
+        .from('attendance-photos')
+        .getPublicUrl(filename);
 
     // 4. Create Attendance Record
     const attendance = await prisma.attendance.create({

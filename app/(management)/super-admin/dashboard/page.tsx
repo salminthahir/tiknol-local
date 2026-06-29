@@ -11,10 +11,12 @@ import {
 } from 'lucide-react';
 
 import DashboardSkeleton from '@/app/components/skeletons/DashboardSkeleton';
+import { useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
 
 export default function SuperAdminDashboard() {
     const [stats, setStats] = useState<any>(null);
     const [loading, setLoading] = useState(true);
+    const { session } = useSuperAdminSession();
 
     useEffect(() => {
         const fetchStats = async () => {
@@ -61,7 +63,10 @@ export default function SuperAdminDashboard() {
                         Dashboard Overview
                     </h1>
                     <p className="text-sm text-slate-600 dark:text-neutral-400">
-                        Welcome back, Chief. Main Branch is <span className="text-green-500 font-bold">OPEN</span>.
+                        Welcome back, <span className="font-bold">{session?.name || 'Admin'}</span>. Main Branch is <span className="text-green-500 font-bold">OPEN</span>.
+                    </p>
+                    <p className="text-[10px] uppercase tracking-widest text-slate-500 dark:text-neutral-500 font-bold mt-1">
+                        {session?.role === 'ADMIN' ? 'Super Admin' : 'Manager'}
                     </p>
                 </div>
                 <div className="flex gap-3">

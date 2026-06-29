@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { cookies } from 'next/headers';
+import { signStaffSession } from '@/lib/session';
 
 export async function POST(request: Request) {
     try {
@@ -32,7 +33,7 @@ export async function POST(request: Request) {
             return NextResponse.json({ message: 'Account is inactive. Contact Administrator.' }, { status: 403 });
         }
 
-        // 2. Create Secure Session
+        // 2. Create Secure JWT Session
         const cookieStore = await cookies();
 
         // Calculate Access
@@ -42,11 +43,11 @@ export async function POST(request: Request) {
         }));
 
         // Payload Sesi
-        const sessionData = {
+        const sessionPayload = {
             userId: employee.id,
             name: employee.name,
             role: employee.role,
-            isStaff: true,
+            isStaff: true as const,
             // Branch Context
             branchId: employee.branchId,
             branchName: employee.branch?.name || 'Unknown Branch',
@@ -55,7 +56,10 @@ export async function POST(request: Request) {
             additionalAccess: additionalAccess
         };
 
-        cookieStore.set('staff_session', JSON.stringify(sessionData), {
+        // Sign JWT
+        const jwt = await signStaffSession(sessionPayload);
+
+        cookieStore.set('staff_session', jwt, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
             maxAge: 60 * 60 * 24, // 1 Day
@@ -63,7 +67,7 @@ export async function POST(request: Request) {
             sameSite: 'lax'
         });
 
-        return NextResponse.json({ success: true, user: sessionData });
+        return NextResponse.json({ success: true, user: sessionPayload });
 
     } catch (error) {
         console.error('Login Error:', error);

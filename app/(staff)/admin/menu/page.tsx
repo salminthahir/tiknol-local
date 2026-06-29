@@ -66,9 +66,15 @@ export default function MenuManagerPage() {
   // --- FETCH DATA ---
   useEffect(() => {
     fetchUserSession();
-    fetchProducts();
     fetchBranches();
   }, []);
+
+  // Fetch products AFTER user session is known (so we can use branchId)
+  useEffect(() => {
+    if (currentUser !== null) {
+      fetchProducts();
+    }
+  }, [currentUser]);
 
   const fetchUserSession = async () => {
     try {
@@ -93,8 +99,11 @@ export default function MenuManagerPage() {
   const fetchProducts = async () => {
     setIsLoading(true);
     try {
-      // Fetch all products with their branch data
-      const res = await fetch('/api/admin/products');
+      // For non-global staff, fetch with their branchId so prices are branch-specific
+      const branchParam = currentUser && !currentUser.isGlobalAccess && currentUser.branchId
+        ? `?branchId=${currentUser.branchId}`
+        : '';
+      const res = await fetch(`/api/admin/products${branchParam}`);
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
@@ -103,7 +112,7 @@ export default function MenuManagerPage() {
             ...p,
             isAvailable: p.productBranches && p.productBranches.length > 0
               ? p.productBranches.some((pb: any) => pb.isAvailable)
-              : true // Default to true if no branch data (legacy/fallback)
+              : true // Default to true if no branch data
           }));
           setProducts(mappedData);
         }
@@ -130,7 +139,7 @@ export default function MenuManagerPage() {
     uploadData.append('file', file);
 
     try {
-      const res = await fetch('/api/upload', {
+      const res = await fetch('/api/admin/upload', {
         method: 'POST',
         body: uploadData
       });
@@ -157,23 +166,32 @@ export default function MenuManagerPage() {
     setIsSubmitting(true);
 
     try {
+      // Determine which branches this user can manage
+      const visibleBranches = currentUser?.isGlobalAccess
+        ? branches
+        : branches.filter(b => b.id === currentUser?.branchId);
+
       const payload = {
         ...formData,
         price: Number(formData.price),
-        // Send branch config
-        productBranches: branches.map(b => ({
+        // ONLY send branch config for branches the user can see
+        productBranches: visibleBranches.map(b => ({
           branchId: b.id,
           isAvailable: branchAvailability[b.id] || false,
-          branchPrice: branchPrices[b.id] ? Number(branchPrices[b.id]) : null
+          branchPrice: branchPrices[b.id] ? Number(branchPrices[b.id]) : Number(formData.price)
         }))
       };
       let res;
 
       if (editMode) {
+        // DO NOT send global 'price' on PUT to prevent base price contamination
+        // Also DO NOT send productBranches array to avoid deleteMany+createMany wiping other branches
+        const { price, productBranches, ...editPayload } = payload;
+        
         res = await fetch('/api/admin/products', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(editPayload),
         });
       } else {
         res = await fetch('/api/admin/products', {
@@ -186,13 +204,13 @@ export default function MenuManagerPage() {
       if (res.ok) {
         const savedProduct = await res.json();
 
-        // Save branch prices (only in edit mode, because POST auto-creates with null prices)
+        // Save branch prices (only in edit mode, because POST auto-creates)
         if (editMode) {
-          // Iterate over ALL branches to save availability even if price is not set
-          for (const branch of branches) {
+          // Only iterate over branches the user can manage
+          for (const branch of visibleBranches) {
             const branchId = branch.id;
             const priceStr = branchPrices[branchId] || '';
-            const branchPrice = priceStr.trim() === '' ? null : Number(priceStr);
+            const branchPrice = priceStr.trim() === '' ? Number(formData.price) : Number(priceStr);
             const isAvailable = branchAvailability[branchId] ?? true;
 
             await fetch('/api/admin/products', {
@@ -245,30 +263,7 @@ export default function MenuManagerPage() {
     }
   };
 
-  const toggleAvailability = async (product: Product) => {
-    // In Global View, toggling might be ambiguous if we don't know for which branch.
-    // BUT, the existing logic sends { isAvailable: !p.isAvailable } to PUT /products.
-    // The backend PUT handles this by updating ProductBranch based on... wait, the backend 
-    // requires 'branchId' to update ProductBranch. If no branchId, it updates Product (which now ignores isAvailable).
 
-    // CRITICAL FIX: The "Quick Toggle" on the main card/list doesn't specify a branch.
-    // It likely sends a request without branchId, which the backend now IGNORES for isAvailable.
-    // That's why it "does nothing".
-
-    // We must disable the Quick Toggle on the main list if it's a global view
-    // OR make it toggle for ALL branches (dangerous?)
-    // OR prompt to select branch.
-
-    // For now, let's ALERT the user that they must use Edit > Branch Toggle.
-    alert("Please use the EDIT button to manage availability per Branch.");
-    return;
-
-    /* 
-       Old Logic (Disabled because it doesn't work with Multi-Branch):
-       setProducts(prev => prev.map(p => p.id === product.id ? { ...p, isAvailable: !p.isAvailable } : p));
-       await fetch('/api/admin/products', ...); 
-    */
-  };
 
   const handleOpenModal = (product?: Product) => {
     if (product) {
@@ -465,6 +460,7 @@ export default function MenuManagerPage() {
                         <button
                           onClick={() => handleOpenModal(product)}
                           className={`px-3 py-1 rounded text-xs font-black hover:opacity-80 transition-opacity ${product.isAvailable ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
+                          title="Klik Edit untuk mengatur status cabang"
                         >
                           {product.isAvailable ? 'ACTIVE' : 'INACTIVE'}
                         </button>
