@@ -63,3 +63,14 @@ next-env.d.ts
 /scripts/migrate-to-multibranch.sql
 /scripts/safe_schema_apply.sql
 /scripts/safe_schema_update.sql
+
+# AI/Editor config (developer-specific, don't belong in repo)
+/.agent/
+/.continue/
+/.kilo/
+/.opencode/
+/.claude/
+/.github/
+/.vscode/
+/.cursor/
+/.idea/
