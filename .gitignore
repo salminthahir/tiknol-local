@@ -41,3 +41,25 @@ yarn-error.log*
 next-env.d.ts
 
 /app/generated/prisma
+
+# Documentation & analysis
+/Docs/
+/md/
+/doc.md
+/HASIL_TESTING.md
+/PANDUAN_LOGIN.md
+/task.md
+/MIGRATION_GUIDE.md
+/MIGRATION_SAFETY.md
+
+# Migration & backup files
+*.sql
+*.dump
+*.txt
+*.pdf
+
+# scripts - temp/testing
+/scripts/finalize_schema.sql
+/scripts/migrate-to-multibranch.sql
+/scripts/safe_schema_apply.sql
+/scripts/safe_schema_update.sql
