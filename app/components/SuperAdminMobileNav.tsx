@@ -4,11 +4,10 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
-    LayoutDashboard,
-    TrendingUp,
     Building2,
     Users,
-    Settings
+    Settings,
+    LayoutDashboard
 } from 'lucide-react';
 import { useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
 
@@ -19,19 +18,16 @@ export default function SuperAdminMobileNav() {
 
     const links = [
         { href: '/super-admin/dashboard', label: 'Home', icon: <LayoutDashboard size={20} /> },
-        { href: '/super-admin/revenue', label: 'Revenue', icon: <TrendingUp size={20} /> },
-        { href: '/super-admin/manage', label: 'Manage', icon: <Building2 size={20} />, superAdminOnly: true },
-        { href: '/super-admin/team', label: 'Team', icon: <Users size={20} /> },
-        { href: '/super-admin/settings', label: 'Config', icon: <Settings size={20} />, superAdminOnly: true },
+        { href: '/super-admin/manage', label: 'Kelola', icon: <Building2 size={20} /> },
+        { href: '/super-admin/team', label: 'Tim', icon: <Users size={20} /> },
+        { href: '/super-admin/settings', label: 'Atur', icon: <Settings size={20} />, superAdminOnly: true },
     ];
 
     // Check if a nav link is active — supports sub-pages for hub tabs
     const isLinkActive = (href: string) => {
-        if (href === '/super-admin/dashboard') return pathname === href;
         if (href === '/super-admin/manage') {
             return pathname === href ||
-                pathname.startsWith('/super-admin/branches') ||
-                pathname.startsWith('/super-admin/vouchers');
+                pathname.startsWith('/super-admin/branches');
         }
         if (href === '/super-admin/team') {
             return pathname === href ||

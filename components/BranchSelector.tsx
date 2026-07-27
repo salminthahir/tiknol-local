@@ -12,6 +12,8 @@ export interface Branch {
     latitude?: number;
     longitude?: number;
     maxRadius?: number;
+    isActive?: boolean;
+    openingHours?: Record<string, string>;
 }
 
 interface BranchSelectorProps {

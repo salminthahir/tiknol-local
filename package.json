@@ -34,6 +34,7 @@
     "workbox-webpack-plugin": "^7.4.0"
   },
   "devDependencies": {
+    "@mermaid-js/mermaid-cli": "^11.16.0",
     "@tailwindcss/postcss": "^4",
     "@types/jest": "^30.0.0",
     "@types/node": "^20",
@@ -42,6 +43,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.1.2",
     "jest": "^30.2.0",
+    "prisma-erd-generator": "^2.4.4",
     "tailwindcss": "^4",
     "ts-jest": "^29.4.6",
     "ts-node": "^10.9.2",

@@ -15,17 +15,27 @@ export async function GET(request: Request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const dateStr = searchParams.get('date'); // YYYY-MM-DD
+    const dateStr = searchParams.get('date');
+    const startDateStr = searchParams.get('startDate');
+    const endDateStr = searchParams.get('endDate');
+    const branchId = searchParams.get('branchId');
 
-    if (!dateStr) {
-        return NextResponse.json({ error: 'Date is required' }, { status: 400 });
+    let startOfDay: Date;
+    let endOfDay: Date;
+
+    if (startDateStr && endDateStr) {
+        startOfDay = new Date(startDateStr);
+        startOfDay.setHours(0, 0, 0, 0);
+        endOfDay = new Date(endDateStr);
+        endOfDay.setHours(23, 59, 59, 999);
+    } else if (dateStr) {
+        startOfDay = new Date(dateStr);
+        startOfDay.setHours(0, 0, 0, 0);
+        endOfDay = new Date(dateStr);
+        endOfDay.setHours(23, 59, 59, 999);
+    } else {
+        return NextResponse.json({ error: 'date or startDate+endDate is required' }, { status: 400 });
     }
-
-    const startOfDay = new Date(dateStr);
-    startOfDay.setHours(0, 0, 0, 0);
-
-    const endOfDay = new Date(dateStr);
-    endOfDay.setHours(23, 59, 59, 999);
 
     try {
         const whereClause: any = {
@@ -35,15 +45,23 @@ export async function GET(request: Request) {
             }
         };
 
-        if (!isAdmin) {
-            whereClause.branchId = { in: allowedBranchIds };
+        if (isAdmin) {
+            if (branchId && branchId !== 'ALL') {
+                whereClause.branchId = branchId;
+            }
+        } else {
+            if (branchId && branchId !== 'ALL' && allowedBranchIds.includes(branchId)) {
+                whereClause.branchId = branchId;
+            } else {
+                whereClause.branchId = { in: allowedBranchIds };
+            }
         }
 
         const attendances = await prisma.attendance.findMany({
             where: whereClause,
             include: {
                 employee: {
-                    select: { name: true, role: true }
+                    select: { name: true, role: true, id: true, branchId: true, branch: { select: { name: true, code: true } } }
                 }
             },
             orderBy: {
@@ -53,6 +71,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json(attendances);
     } catch (error) {
+        console.error('Attendance fetch error:', error);
         return NextResponse.json({ error: 'Failed to fetch attendance' }, { status: 500 });
     }
 }

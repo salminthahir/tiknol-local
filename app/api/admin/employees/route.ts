@@ -103,39 +103,58 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Invalid Home Branch ID' }, { status: 400 });
     }
 
-    // 1. Generate Sequential ID
-    const lastEmployee = await prisma.employee.findFirst({
-      where: { id: { startsWith: 'EMP-' } },
-      orderBy: { id: 'desc' }
-    });
-
-    let newId = 'EMP-001';
-    if (lastEmployee) {
-      const lastNumber = parseInt(lastEmployee.id.replace('EMP-', ''));
-      if (!isNaN(lastNumber)) {
-        newId = `EMP-${String(lastNumber + 1).padStart(3, '0')}`;
-      }
-    }
-
-    // 2. Hash PIN if provided
+    // 1. Hash PIN outside retry loop (result is same each retry)
     const hashedPin = pin ? await hashPin(pin) : null;
 
-    // 3. Create Employee with Branch Access
-    const newEmployee = await prisma.employee.create({
-      data: {
-        id: newId,
-        name,
-        whatsapp,
-        pin: hashedPin,
-        role: role || 'STAFF',
-        branchId, // Home Branch
-        isGlobalAccess: isGlobalAccess || false,
-        accessibleBranches: {
-          create: accessibleBranchIds?.map((bid: string) => ({ branchId: bid })) || []
+    // 2. Generate Sequential ID with retry for race conditions
+    let newEmployee;
+    let retries = 0;
+    const MAX_RETRIES = 5;
+
+    while (retries < MAX_RETRIES) {
+      retries++;
+
+      // Fetch all EMP- IDs and find max numeric value
+      // (in-memory sort avoids lexicographic ordering issue with cross-digit-boundary)
+      const allEmployees = await prisma.employee.findMany({
+        where: { id: { startsWith: 'EMP-' } },
+        select: { id: true }
+      });
+
+      const maxNumber = allEmployees.reduce((max, emp) => {
+        const num = parseInt(emp.id.replace('EMP-', ''));
+        return isNaN(num) ? max : Math.max(max, num);
+      }, 0);
+
+      const newId = maxNumber === 0
+        ? 'EMP-001'
+        : `EMP-${String(maxNumber + 1).padStart(3, '0')}`;
+
+      try {
+        // 3. Create Employee with Branch Access
+        newEmployee = await prisma.employee.create({
+          data: {
+            id: newId,
+            name,
+            whatsapp,
+            pin: hashedPin,
+            role: role || 'STAFF',
+            branchId,
+            isGlobalAccess: isGlobalAccess || false,
+            accessibleBranches: {
+              create: accessibleBranchIds?.map((bid: string) => ({ branchId: bid })) || []
+            }
+          },
+          include: { branch: true }
+        });
+        break; // Success — exit retry loop
+      } catch (error: any) {
+        if (error?.code === 'P2002' && retries < MAX_RETRIES) {
+          continue; // Race condition — retry with next ID
         }
-      },
-      include: { branch: true }
-    });
+        throw error; // Other error or max retries exceeded
+      }
+    }
 
     return NextResponse.json(newEmployee, { status: 201 });
   } catch (error: any) {

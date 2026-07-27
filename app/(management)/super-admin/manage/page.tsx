@@ -1,36 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Building2, Ticket, Settings, ChevronRight } from 'lucide-react';
+import { Building2, Settings, ChevronRight, Clock } from 'lucide-react';
 import AccessDenied from '@/app/components/AccessDenied';
 import { useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
-
-const manageItems = [
-    {
-        href: '/super-admin/branches',
-        label: 'Branch Management',
-        description: 'Kelola cabang, lokasi & jam operasional',
-        icon: <Building2 size={24} />,
-        color: 'bg-blue-500',
-        glow: 'shadow-blue-500/20',
-    },
-    {
-        href: '/super-admin/vouchers',
-        label: 'Voucher & Promo',
-        description: 'Kelola diskon, kupon & happy hour',
-        icon: <Ticket size={24} />,
-        color: 'bg-[#FFBF00]',
-        glow: 'shadow-[#FFBF00]/20',
-    },
-    {
-        href: '/super-admin/settings',
-        label: 'System Settings',
-        description: 'Pengaturan global aplikasi',
-        icon: <Settings size={24} />,
-        color: 'bg-gray-500',
-        glow: 'shadow-gray-500/20',
-    },
-];
 
 export default function ManageHubPage() {
     const { session, loading } = useSuperAdminSession();
@@ -39,16 +12,50 @@ export default function ManageHubPage() {
         return <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] p-6" />;
     }
 
-    if (!session || session.role !== 'ADMIN') {
+    if (!session) {
         return <AccessDenied />;
     }
+
+    const isSuperAdmin = session.role === 'ADMIN';
+
+    const manageItems = isSuperAdmin
+        ? [
+            {
+                href: '/super-admin/branches',
+                label: 'Manajemen Cabang',
+                description: 'Kelola cabang, lokasi & jam operasional',
+                icon: <Building2 size={24} />,
+                color: 'bg-blue-500',
+                glow: 'shadow-blue-500/20',
+            },
+            {
+                href: '/super-admin/settings',
+                label: 'Pengaturan',
+                description: 'Pengaturan global aplikasi',
+                icon: <Settings size={24} />,
+                color: 'bg-gray-500',
+                glow: 'shadow-gray-500/20',
+            },
+        ]
+        : [
+            {
+                href: '/super-admin/branches',
+                label: 'Jam Operasional',
+                description: 'Atur jam buka cabang Anda',
+                icon: <Clock size={24} />,
+                color: 'bg-amber-500',
+                glow: 'shadow-amber-500/20',
+            },
+        ];
 
     return (
         <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] text-slate-900 dark:text-white font-sans p-6 lg:p-10">
             <header className="mb-8">
-                <h1 className="text-4xl font-black tracking-tight mb-2">Manage</h1>
+                <h1 className="text-4xl font-black tracking-tight mb-2">Kelola</h1>
                 <p className="text-gray-500 dark:text-gray-400">
-                    Kelola cabang, promosi, dan pengaturan sistem
+                    {isSuperAdmin
+                        ? 'Kelola cabang dan pengaturan sistem'
+                        : 'Konfigurasi jam operasional cabang Anda'}
                 </p>
             </header>
 

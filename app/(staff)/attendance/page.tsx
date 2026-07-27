@@ -127,6 +127,13 @@ export default function AttendancePage() {
             setProgressMessage('Menyimpan data absensi...');
             const type = status === 'CLOCKED_IN' ? 'CLOCK_OUT' : 'CLOCK_IN';
 
+            // Anti-replay nonce (Gap #10) - generated per clock action
+            const nonce = (crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+            // Cross-browser mock location detection (Gap #5 - Chrome Android: position.mock;
+            // iOS Safari tidak mendukung - flag undefined → tidak dianggap mock)
+            const isMock = (position as any).mock === true ? true : false;
+
             const res = await fetch('/api/attendance/clock', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -136,7 +143,10 @@ export default function AttendancePage() {
                     photoBase64,
                     deviceId,
                     latitude: position.coords.latitude,
-                    longitude: position.coords.longitude
+                    longitude: position.coords.longitude,
+                    accuracy: position.coords.accuracy,   // GPS accuracy in meters (Layer 3 - Gap #4)
+                    isMock,                               // Mock GPS flag (Layer 3 - Gap #5)
+                    nonce,                                // Anti-replay token (Gap #10)
                 })
             });
 

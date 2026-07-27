@@ -6,7 +6,7 @@ import { Users, Clock, ChevronRight } from 'lucide-react';
 const teamItems = [
     {
         href: '/super-admin/employees',
-        label: 'Employees & Access',
+        label: 'Karyawan & Akses',
         description: 'Kelola staff, role & akses multi-cabang',
         icon: <Users size={24} />,
         color: 'bg-emerald-500',
@@ -14,7 +14,7 @@ const teamItems = [
     },
     {
         href: '/super-admin/attendance',
-        label: 'Attendance Log',
+        label: 'Log Absensi',
         description: 'Riwayat absensi, clock in/out & foto',
         icon: <Clock size={24} />,
         color: 'bg-violet-500',
@@ -26,7 +26,7 @@ export default function TeamHubPage() {
     return (
         <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] text-slate-900 dark:text-white font-sans p-6 lg:p-10">
             <header className="mb-8">
-                <h1 className="text-4xl font-black tracking-tight mb-2">Team</h1>
+                <h1 className="text-4xl font-black tracking-tight mb-2">Tim</h1>
                 <p className="text-gray-500 dark:text-gray-400">
                     Kelola karyawan dan pantau kehadiran
                 </p>

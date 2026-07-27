@@ -1,8 +1,8 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { X, Save, MapPin, Phone, Hash } from 'lucide-react';
-import { Branch } from './BranchSelector'; // Import Branch interface if needed, or redefine
+import { X, Save, MapPin, Phone, Hash, Clock } from 'lucide-react';
+import { Branch } from './BranchSelector';
 
 interface BranchFormModalProps {
     isOpen: boolean;
@@ -10,6 +10,28 @@ interface BranchFormModalProps {
     onSuccess: () => void;
     branch?: Branch | null;
 }
+
+const DAY_LABELS: Array<{ key: string; label: string }> = [
+    { key: 'monday', label: 'Senin' },
+    { key: 'tuesday', label: 'Selasa' },
+    { key: 'wednesday', label: 'Rabu' },
+    { key: 'thursday', label: 'Kamis' },
+    { key: 'friday', label: 'Jumat' },
+    { key: 'saturday', label: 'Sabtu' },
+    { key: 'sunday', label: 'Minggu' },
+];
+
+type DayHours = Record<string, string>;
+
+const DEFAULT_HOURS: DayHours = {
+    monday: '08:00-22:00',
+    tuesday: '08:00-22:00',
+    wednesday: '08:00-22:00',
+    thursday: '08:00-22:00',
+    friday: '08:00-22:00',
+    saturday: '08:00-22:00',
+    sunday: '10:00-20:00',
+};
 
 export default function BranchFormModal({ isOpen, onClose, onSuccess, branch }: BranchFormModalProps) {
     const [loading, setLoading] = useState(false);
@@ -24,6 +46,7 @@ export default function BranchFormModal({ isOpen, onClose, onSuccess, branch }: 
         latitude: 0,
         longitude: 0,
         maxRadius: 100,
+        openingHours: DEFAULT_HOURS,
     });
 
     useEffect(() => {
@@ -37,10 +60,8 @@ export default function BranchFormModal({ isOpen, onClose, onSuccess, branch }: 
                 latitude: branch.latitude || 0,
                 longitude: branch.longitude || 0,
                 maxRadius: branch.maxRadius || 100,
+                openingHours: (branch as any).openingHours || DEFAULT_HOURS,
             });
-            // Note: If Branch interface doesn't have phone/active, we need to check schema.
-            // Based on previous analysis, branch has id, name, address, code. 
-            // Let's assume basic fields first.
         } else {
             setFormData({
                 code: '',
@@ -51,6 +72,7 @@ export default function BranchFormModal({ isOpen, onClose, onSuccess, branch }: 
                 latitude: 0,
                 longitude: 0,
                 maxRadius: 100,
+                openingHours: DEFAULT_HOURS,
             });
         }
     }, [branch, isOpen]);
@@ -67,10 +89,16 @@ export default function BranchFormModal({ isOpen, onClose, onSuccess, branch }: 
 
             const method = branch ? 'PUT' : 'POST';
 
+            const payload = {
+                ...formData,
+                isActive: formData.active,
+            };
+            delete (payload as any).active;
+
             const res = await fetch(url, {
                 method,
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(formData)
+                body: JSON.stringify(payload)
             });
 
             if (!res.ok) {
@@ -90,11 +118,11 @@ export default function BranchFormModal({ isOpen, onClose, onSuccess, branch }: 
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-lg shadow-xl border border-zinc-200 dark:border-zinc-800 overflow-hidden">
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 overflow-y-auto">
+            <div className="bg-white dark:bg-zinc-900 rounded-2xl w-full max-w-lg shadow-xl border border-zinc-200 dark:border-zinc-800 my-8 max-h-[calc(100vh-4rem)] flex flex-col">
 
-                {/* Header */}
-                <div className="bg-zinc-100 dark:bg-zinc-950 px-6 py-4 flex justify-between items-center border-b border-zinc-200 dark:border-zinc-800">
+                {/* Header - sticky */}
+                <div className="bg-zinc-100 dark:bg-zinc-950 px-6 py-4 flex justify-between items-center border-b border-zinc-200 dark:border-zinc-800 sticky top-0 z-10 rounded-t-2xl">
                     <h2 className="text-xl font-bold dark:text-white">
                         {branch ? 'Edit Cabang' : 'Tambah Cabang Baru'}
                     </h2>
@@ -104,14 +132,15 @@ export default function BranchFormModal({ isOpen, onClose, onSuccess, branch }: 
                 </div>
 
                 {/* Form */}
-                <form onSubmit={handleSubmit} className="p-6 space-y-4">
-                    {error && (
-                        <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm font-medium border border-red-200">
-                            {error}
-                        </div>
-                    )}
+                <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
+                    <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                        {error && (
+                            <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm font-medium border border-red-200">
+                                {error}
+                            </div>
+                        )}
 
-                    <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-2 gap-4">
                         <div className="col-span-2 sm:col-span-1">
                             <label className="block text-xs font-bold uppercase text-zinc-500 mb-1">Kode Cabang</label>
                             <div className="relative">
@@ -237,9 +266,58 @@ export default function BranchFormModal({ isOpen, onClose, onSuccess, branch }: 
                                 </div>
                             </div>
                         </div>
+
+                        {/* Opening Hours Section */}
+                        <div className="col-span-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                            <h3 className="text-sm font-black dark:text-white mb-2 flex items-center gap-2">
+                                <Clock size={16} className="text-emerald-500" />
+                                Jam Operasional
+                            </h3>
+                            <p className="text-[10px] text-zinc-500 mb-4">Format HH:MM-HH:MM. Absensi di luar jam ini akan ditolak.</p>
+
+                            <div className="space-y-2">
+                                {DAY_LABELS.map(({ key, label }) => {
+                                    const val = formData.openingHours[key] || '';
+                                    return (
+                                        <div key={key} className="flex items-center gap-3">
+                                            <span className="text-xs font-bold uppercase text-zinc-600 dark:text-zinc-400 w-20">{label}</span>
+                                            <input
+                                                type="text"
+                                                placeholder="08:00-22:00"
+                                                value={val}
+                                                onChange={(e) => setFormData({
+                                                    ...formData,
+                                                    openingHours: { ...formData.openingHours, [key]: e.target.value }
+                                                })}
+                                                className="flex-1 px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none text-xs font-mono"
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const next = { ...formData.openingHours };
+                                                    if (next[key]) {
+                                                        delete next[key];
+                                                    } else {
+                                                        next[key] = '08:00-22:00';
+                                                    }
+                                                    setFormData({ ...formData, openingHours: next });
+                                                }}
+                                                className={`text-[10px] font-bold px-2 py-1 rounded ${formData.openingHours[key]
+                                                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400'
+                                                    : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800'
+                                                    }`}
+                                            >
+                                                {formData.openingHours[key] ? 'ON' : 'OFF'}
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
                     </div>
 
-                    <div className="flex gap-3 pt-4">
+                    <div className="flex gap-3 pt-4 border-t border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 sticky bottom-0 -mx-6 px-6 -mb-6 pb-4">
                         <button
                             type="button"
                             onClick={onClose}

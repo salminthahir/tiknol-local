@@ -13,16 +13,7 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // 1. Cek Middleware Menu (Existing)
   const { searchParams } = new URL(request.url);
-  const orderId = searchParams.get('order_id');
-
-  // Cek apakah user sedang mengakses halaman /menu DAN membawa order_id
-  if (request.nextUrl.pathname.startsWith('/menu') && orderId) {
-    // LANGSUNG LEMPAR KE HALAMAN TIKET (Server Side Redirect)
-    const ticketUrl = new URL(`/ticket/${orderId}`, request.url);
-    return NextResponse.redirect(ticketUrl);
-  }
 
   // 2. Protect Super Admin Routes
   if (request.nextUrl.pathname.startsWith('/super-admin')) {
@@ -46,64 +37,28 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // 3. Protect Staff / Admin Routes (POS, Dashboard, AND API)
-  // Include /api/admin protection
-  if (request.nextUrl.pathname.startsWith('/admin') || request.nextUrl.pathname.startsWith('/api/admin')) {
-
-    const staffToken = request.cookies.get('staff_session')?.value;
+// 3. Protect Management API Routes (/api/admin/*)
+  if (request.nextUrl.pathname.startsWith('/api/admin')) {
     const adminToken = request.cookies.get('super_admin_session')?.value;
-    
-    let staffSession = null;
-    let adminSession = null;
-    
-    if (staffToken) {
-      staffSession = await verifyStaffSession(staffToken);
-    }
-    
-    if (adminToken) {
-      adminSession = await verifyManagementSession(adminToken);
-    }
-    
-    const hasValidSession = !!staffSession || !!adminSession;
+    const adminSession = adminToken ? await verifyManagementSession(adminToken) : null;
+    const staffToken = request.cookies.get('staff_session')?.value;
+    const staffSession = staffToken ? await verifyStaffSession(staffToken) : null;
 
-    // Allow access if user has EITHER staff OR super_admin session
-    if (!hasValidSession) {
-      // Jika request API -> Return 401 JSON
-      if (request.nextUrl.pathname.startsWith('/api/')) {
-        return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
-      }
-      // Jika request Page -> Redirect Login
-      return NextResponse.redirect(new URL('/login', request.url));
+    if (!adminSession && !staffSession) {
+      return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    // --- NEW: Branch Access Validation (The "Satpam") ---
-    // Only check if specific branch is requested via query param
+    // Branch Access Validation (staff session only; super-admin bypasses via accessibleBranchIds)
     const targetBranchId = searchParams.get('branchId');
-    if (targetBranchId && staffSession) {
-      // 1. Global Access?
+    if (targetBranchId && staffSession && !adminSession) {
       if (staffSession.isGlobalAccess) {
-        // Safe to proceed
-      }
-      // 2. Home Branch?
-      else if (staffSession.branchId === targetBranchId) {
-        // Safe to proceed
-      }
-      // 3. Additional Access?
-      else if (staffSession.additionalAccess && Array.isArray(staffSession.additionalAccess)) {
-        const hasAccess = staffSession.additionalAccess.some((acc: any) => acc.branchId === targetBranchId);
-        if (!hasAccess) {
-          if (request.nextUrl.pathname.startsWith('/api/')) {
-            return NextResponse.json({ error: 'Access Denied to this Branch' }, { status: 403 });
-          }
-          return NextResponse.redirect(new URL('/unauthorized', request.url));
-        }
-      }
-      else {
-        // No matching access found
-        if (request.nextUrl.pathname.startsWith('/api/')) {
-          return NextResponse.json({ error: 'Access Denied to this Branch' }, { status: 403 });
-        }
-        return NextResponse.redirect(new URL('/unauthorized', request.url));
+        // global access
+      } else if (staffSession.branchId === targetBranchId) {
+        // home branch
+      } else if (Array.isArray(staffSession.additionalAccess) && staffSession.additionalAccess.some((acc: any) => acc.branchId === targetBranchId)) {
+        // additional access
+      } else {
+        return NextResponse.json({ error: 'Access Denied to this Branch' }, { status: 403 });
       }
     }
   }
@@ -116,9 +71,8 @@ export const config = {
   matcher: [
     '/menu',
     '/super-admin/:path*',
-    '/admin/:path*',
-    '/api/admin/:path*', // PROTECT THE API!
-    '/api/auth/:path*',  // RATE LIMIT AUTH!
-    '/api/attendance/:path*' // RATE LIMIT ATTENDANCE!
+    '/api/admin/:path*', // PROTECT MANAGEMENT API
+    '/api/auth/:path*',  // RATE LIMIT AUTH
+    '/api/attendance/:path*' // RATE LIMIT ATTENDANCE
   ],
 };

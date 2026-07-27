@@ -3,7 +3,7 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-    console.log('🔍 Verifying data migration...');
+    console.log('🔍 Verifying attendance system data...');
 
     try {
         const headOffice = await prisma.branch.findUnique({
@@ -17,24 +17,22 @@ async function main() {
         console.log('✅ Head Office found:', headOffice.id);
 
         const counts = {
-            orders: await prisma.order.count({ where: { branchId: headOffice.id } }),
             employees: await prisma.employee.count({ where: { branchId: headOffice.id } }),
             attendances: await prisma.attendance.count({ where: { branchId: headOffice.id } }),
-            shifts: await prisma.shift.count({ where: { branchId: headOffice.id } }),
-            products: await prisma.productBranch.count({ where: { branchId: headOffice.id } })
+            auditLogs: await prisma.auditLog.count({ where: { branchId: headOffice.id } }),
+            employeeAccess: await prisma.employeeAccess.count({ where: { branchId: headOffice.id } })
         };
 
-        console.log('📊 Migration Stats (in Head Office):');
-        console.log('   Orders:      ', counts.orders);
-        console.log('   Employees:   ', counts.employees);
-        console.log('   Attendances: ', counts.attendances);
-        console.log('   Shifts:      ', counts.shifts);
-        console.log('   ProductBranches:', counts.products);
+        console.log('📊 Branch Stats (in Head Office):');
+        console.log('   Employees:      ', counts.employees);
+        console.log('   Attendances:    ', counts.attendances);
+        console.log('   AuditLogs:      ', counts.auditLogs);
+        console.log('   EmployeeAccess: ', counts.employeeAccess);
 
-        if (counts.orders > 0 || counts.employees > 0) {
-            console.log('✅ Data migration appears SUCCESSFUL (records found in HQ branch)');
+        if (counts.employees > 0) {
+            console.log('✅ Attendance system data is intact.');
         } else {
-            console.log('⚠️  No data found in HQ branch (Check if source DB was empty?)');
+            console.log('⚠️  No employees in HQ branch (Check seed).');
         }
 
     } catch (e: any) {

@@ -35,27 +35,21 @@ async function main() {
     console.log('   Code:', headOffice.code);
     console.log('   Location:', headOffice.latitude, headOffice.longitude);
 
-    // 2. Count existing data yang perlu di-migrate
+    // 2. Count existing data (only in-scope tables)
     const counts = {
-        orders: await prisma.order.count(),
         employees: await prisma.employee.count(),
         attendances: await prisma.attendance.count(),
-        shifts: await prisma.shift.count(),
-        products: await prisma.product.count()
+        branches: await prisma.branch.count(),
+        auditLogs: await prisma.auditLog.count()
     };
 
     console.log('\n📊 Existing data statistics:');
-    console.log('   Orders:      ', counts.orders);
+    console.log('   Branches:    ', counts.branches);
     console.log('   Employees:   ', counts.employees);
     console.log('   Attendances: ', counts.attendances);
-    console.log('   Shifts:      ', counts.shifts);
-    console.log('   Products:    ', counts.products);
+    console.log('   AuditLogs:   ', counts.auditLogs);
 
-    console.log('\n⚠️  NEXT STEPS:');
-    console.log('   1. Review the data above');
-    console.log('   2. Run: npx prisma migrate dev --name add_multi_branch_support');
-    console.log('   3. Execute: psql -U postgres -h <host> -d postgres -f scripts/migrate-to-multibranch.sql');
-    console.log('   4. Verify migration completed successfully');
+    console.log('\n✅ In-scope data summary complete (sistem absensi).');
 }
 
 main()

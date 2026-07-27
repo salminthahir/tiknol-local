@@ -2,6 +2,23 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getManagementSession, isSuperAdmin } from '@/lib/managementSession';
 
+async function defaultSettings() {
+    return {
+        adminName: 'Super Admin',
+        defaultGeofenceRadius: 100,
+        gpsAccuracyThreshold: 50,
+        rejectMockLocation: true,
+        maxPhotoBytes: 524288,
+        maintenanceMode: false,
+        maxLoginAttempts: 5,
+        lockoutDurationMs: 15 * 60 * 1000,
+        maxDeviceMismatches: 3,
+        mismatchWindowMs: 24 * 60 * 60 * 1000,
+        mismatchSuspendMs: 60 * 60 * 1000,
+        nonceDisabled: false,
+    };
+}
+
 export async function GET() {
     try {
         const session = await getManagementSession();
@@ -13,9 +30,7 @@ export async function GET() {
         }
 
         const settings = await prisma.settings.findFirst();
-        return NextResponse.json(settings || {
-            adminName: 'Super Admin'
-        });
+        return NextResponse.json(settings || await defaultSettings());
     } catch (error) {
         return NextResponse.json({ error: 'Failed to fetch settings' }, { status: 500 });
     }
@@ -34,27 +49,46 @@ export async function POST(request: Request) {
         const body = await request.json();
         const {
             adminName,
+            defaultGeofenceRadius,
+            gpsAccuracyThreshold,
+            rejectMockLocation,
+            maxPhotoBytes,
+            maintenanceMode,
+            maxLoginAttempts,
+            lockoutDurationMs,
+            maxDeviceMismatches,
+            mismatchWindowMs,
+            mismatchSuspendMs,
+            nonceDisabled,
         } = body;
 
-        // Upsert mechanism: update if exists, create if not
         const firstSetting = await prisma.settings.findFirst();
 
         const updateData: any = {};
-
-        // Only include fields that are provided
         if (adminName !== undefined) updateData.adminName = adminName;
+        if (defaultGeofenceRadius !== undefined) updateData.defaultGeofenceRadius = defaultGeofenceRadius;
+        if (gpsAccuracyThreshold !== undefined) updateData.gpsAccuracyThreshold = gpsAccuracyThreshold;
+        if (rejectMockLocation !== undefined) updateData.rejectMockLocation = rejectMockLocation;
+        if (maxPhotoBytes !== undefined) updateData.maxPhotoBytes = maxPhotoBytes;
+        if (maintenanceMode !== undefined) updateData.maintenanceMode = maintenanceMode;
+        if (maxLoginAttempts !== undefined) updateData.maxLoginAttempts = maxLoginAttempts;
+        if (lockoutDurationMs !== undefined) updateData.lockoutDurationMs = lockoutDurationMs;
+        if (maxDeviceMismatches !== undefined) updateData.maxDeviceMismatches = maxDeviceMismatches;
+        if (mismatchWindowMs !== undefined) updateData.mismatchWindowMs = mismatchWindowMs;
+        if (mismatchSuspendMs !== undefined) updateData.mismatchSuspendMs = mismatchSuspendMs;
+        if (nonceDisabled !== undefined) updateData.nonceDisabled = nonceDisabled;
 
         let settings;
         if (firstSetting) {
             settings = await prisma.settings.update({
                 where: { id: firstSetting.id },
-                data: updateData
+                data: updateData,
             });
         } else {
+            // Create with provided fields + defaults for the rest
+            const def = await defaultSettings();
             settings = await prisma.settings.create({
-                data: {
-                    adminName: adminName || 'Super Admin',
-                }
+                data: { ...def, ...updateData },
             });
         }
 

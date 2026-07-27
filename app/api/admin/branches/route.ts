@@ -49,6 +49,7 @@ export async function POST(request: Request) {
 
         const newBranch = await prisma.branch.create({
             data: {
+                id: `branch_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
                 code: body.code,
                 name: body.name,
                 address: body.address,

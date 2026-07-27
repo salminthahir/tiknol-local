@@ -234,8 +234,8 @@ export default function EmployeesPage() {
     const triggerDelete = (id: string, name: string) => {
         setConfirmState({
             isOpen: true,
-            title: 'Remove Employee?',
-            message: `Are you sure you want to remove ${name}? This action cannot be undone and will delete their attendance records.`,
+            title: 'Hapus Karyawan?',
+            message: `Yakin ingin menghapus ${name}? Tindakan ini tidak bisa dibatalkan dan akan menghapus riwayat absensi.`,
             type: 'danger',
             onConfirm: async () => {
                 const res = await fetch(`/api/admin/employees?id=${id}`, { method: 'DELETE' });
@@ -245,11 +245,11 @@ export default function EmployeesPage() {
     };
 
     const triggerToggleStatus = (id: string, isActive: boolean, name: string) => {
-        const actionText = isActive ? 'Deactivate' : 'Activate';
+        const actionText = isActive ? 'Nonaktifkan' : 'Aktifkan';
         setConfirmState({
             isOpen: true,
-            title: `${actionText} Account?`,
-            message: `Are you sure you want to ${actionText.toLowerCase()} access for ${name}?`,
+            title: `${actionText} Akun?`,
+            message: `Yakin ingin ${actionText.toLowerCase()} akses untuk ${name}?`,
             type: isActive ? 'danger' : 'info',
             onConfirm: async () => {
                 const res = await fetch('/api/admin/employees', {
@@ -265,8 +265,8 @@ export default function EmployeesPage() {
     const triggerResetDevice = (id: string, name: string) => {
         setConfirmState({
             isOpen: true,
-            title: 'Reset Device Binding?',
-            message: `This will unlink the current device for ${name}. They will need to register a new device to clock in.`,
+            title: 'Reset Perangkat?',
+            message: `Perangkat ${name} akan di-unlink. Dia perlu mendaftarkan perangkat baru untuk clock in.`,
             type: 'warning',
             onConfirm: async () => {
                 const res = await fetch('/api/admin/employees', {
@@ -328,10 +328,10 @@ export default function EmployeesPage() {
             <header className="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 gap-6">
                 <div>
                     <h1 className="text-4xl font-black tracking-tight mb-2">
-                        {activeTab === 'ADMIN' ? 'Super Admins' : 'Team Members'}
+                        {activeTab === 'ADMIN' ? 'Super Admin' : 'Anggota Tim'}
                     </h1>
                     <p className="text-gray-500 dark:text-gray-400">
-                        {activeTab === 'ADMIN' ? 'Manage system administrators' : 'Manage staff access and details'}
+                        {activeTab === 'ADMIN' ? 'Kelola administrator sistem' : 'Kelola akses dan detail staff'}
                     </p>
                 </div>
                 <button
@@ -339,7 +339,7 @@ export default function EmployeesPage() {
                     className="bg-black text-white dark:bg-white dark:text-black hover:bg-gray-800 dark:hover:bg-gray-200 px-6 py-3 text-sm font-bold rounded-xl shadow-lg hover:scale-105 transition-all flex items-center gap-2"
                 >
                     <Plus size={18} />
-                    {activeTab === 'ADMIN' ? 'ADD ADMIN' : 'ADD MEMBER'}
+                    {activeTab === 'ADMIN' ? 'TAMBAH ADMIN' : 'TAMBAH KARYAWAN'}
                 </button>
             </header>
 
@@ -349,7 +349,7 @@ export default function EmployeesPage() {
                     onClick={() => setActiveTab('STAFF')}
                     className={`pb-4 px-4 text-sm font-bold transition-all relative ${activeTab === 'STAFF' ? 'text-black dark:text-white' : 'text-gray-400 hover:text-gray-600'}`}
                 >
-                    All Staff
+                    Semua Staff
                     {activeTab === 'STAFF' && <div className="absolute bottom-0 left-0 w-full h-1 bg-[#FFBF00] rounded-t-full"></div>}
                 </button>
                 {isSuperAdminSession && (
@@ -357,7 +357,7 @@ export default function EmployeesPage() {
                         onClick={() => setActiveTab('ADMIN')}
                         className={`pb-4 px-4 text-sm font-bold transition-all relative ${activeTab === 'ADMIN' ? 'text-black dark:text-white' : 'text-gray-400 hover:text-gray-600'}`}
                     >
-                        Super Admins & Managers
+                        Super Admin & Manager
                         {activeTab === 'ADMIN' && <div className="absolute bottom-0 left-0 w-full h-1 bg-[#FFBF00] rounded-t-full"></div>}
                     </button>
                 )}
@@ -374,7 +374,7 @@ export default function EmployeesPage() {
                             <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                             <input
                                 type="text"
-                                placeholder={activeTab === 'ADMIN' ? "Search admins..." : "Search employees..."}
+                                placeholder={activeTab === 'ADMIN' ? "Cari admin..." : "Cari karyawan..."}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="w-full pl-10 pr-4 py-2 bg-transparent border-none outline-none font-bold text-sm dark:text-white"
@@ -389,7 +389,7 @@ export default function EmployeesPage() {
                                 onChange={(e) => setSelectedBranch(e.target.value)}
                                 className="bg-transparent font-bold text-sm outline-none w-full dark:text-white cursor-pointer"
                             >
-                                {isSuperAdminSession && <option value="ALL">All Branches</option>}
+                                {isSuperAdminSession && <option value="ALL">Semua Cabang</option>}
                                 {branches.map((b: any) => (
                                     <option key={b.id} value={b.id}>{b.name}</option>
                                 ))}
@@ -407,7 +407,7 @@ export default function EmployeesPage() {
                                     ? 'bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400'
                                     : 'bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400'
                                     }`}>
-                                    {emp.isActive ? 'ACTIVE' : 'INACTIVE'}
+                                    {emp.isActive ? 'AKTIF' : 'NONAKTIF'}
                                 </div>
 
                                 <div className="p-6">
@@ -454,19 +454,19 @@ export default function EmployeesPage() {
                                             onClick={() => triggerToggleStatus(emp.id, emp.isActive, emp.name)}
                                             className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2 ${emp.isActive ? 'bg-red-50 dark:bg-red-900/10 text-red-500 hover:bg-red-100' : 'bg-green-50 dark:bg-green-900/10 text-green-500 hover:bg-green-100'}`}
                                         >
-                                            {emp.isActive ? 'Deactivate' : 'Activate'}
+                                            {emp.isActive ? 'Nonaktifkan' : 'Aktifkan'}
                                         </button>
                                         <button
                                             onClick={() => triggerResetDevice(emp.id, emp.name)}
                                             className="w-8 flex items-center justify-center rounded-lg bg-orange-50 dark:bg-orange-900/10 text-orange-500 hover:bg-orange-100"
-                                            title="Reset Device"
+                                            title="Reset Perangkat"
                                         >
                                             <SmartphoneNfc size={14} />
                                         </button>
                                         <button
                                             onClick={() => triggerDelete(emp.id, emp.name)}
                                             className="w-8 flex items-center justify-center rounded-lg bg-red-50 dark:bg-red-900/10 text-red-500 hover:bg-red-100 dark:hover:bg-red-900/20"
-                                            title="Delete Employee"
+                                            title="Hapus Karyawan"
                                         >
                                             <Trash2 size={14} />
                                         </button>
@@ -486,13 +486,13 @@ export default function EmployeesPage() {
                             <X size={24} />
                         </button>
 
-                        <h2 className="text-2xl font-black mb-1 dark:text-white pt-2">{editingId ? 'Edit Profile' : (activeTab === 'ADMIN' ? 'New Admin' : 'New Member')}</h2>
-                        <p className="text-sm text-gray-500 mb-6">Fill in the details below.</p>
+                        <h2 className="text-2xl font-black mb-1 dark:text-white pt-2">{editingId ? 'Edit Profil' : (activeTab === 'ADMIN' ? 'Admin Baru' : 'Karyawan Baru')}</h2>
+                        <p className="text-sm text-gray-500 mb-6">Isi data di bawah ini.</p>
 
                         <form onSubmit={handleSave} className="space-y-6">
                             {editingId && (
                                 <div className="space-y-2">
-                                    <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Employee ID</label>
+                                    <label className="text-xs font-bold uppercase tracking-widest text-gray-400">ID Karyawan</label>
                                     <input
                                         required
                                         value={formData.id}
@@ -515,7 +515,7 @@ export default function EmployeesPage() {
                             )}
 
                             <div className="space-y-2">
-                                <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Full Name</label>
+                                    <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Nama Lengkap</label>
                                 <input
                                     required
                                     value={formData.name}
@@ -525,7 +525,7 @@ export default function EmployeesPage() {
                                 />
                             </div>
                             <div className="space-y-2">
-                                <label className="text-xs font-bold uppercase tracking-widest text-gray-400">WhatsApp Number</label>
+                                    <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Nomor WhatsApp</label>
                                 <input
                                     required
                                     value={formData.whatsapp}
@@ -635,7 +635,7 @@ export default function EmployeesPage() {
                                 disabled={isSubmitting || idConflict}
                                 className="w-full bg-[#FFBF00] text-black font-black py-4 rounded-xl text-sm hover:scale-[1.02] active:scale-[0.98] transition-all shadow-[0_0_20px_rgba(255,191,0,0.3)] disabled:opacity-50"
                             >
-                                {isSubmitting ? 'SAVING...' : 'SAVE CHANGES'}
+                                {isSubmitting ? 'MENYIMPAN...' : 'SIMPAN'}
                             </button>
                         </form>
                     </div>
@@ -662,7 +662,7 @@ export default function EmployeesPage() {
                                     onClick={() => setConfirmState(prev => ({ ...prev, isOpen: false }))}
                                     className="flex-1 py-3 rounded-xl bg-gray-100 dark:bg-[#222] text-gray-700 dark:text-gray-300 font-bold text-sm hover:bg-gray-200 dark:hover:bg-[#333] transition-colors"
                                 >
-                                    Cancel
+                                    Batal
                                 </button>
                                 <button
                                     onClick={runConfirmAction}
@@ -674,7 +674,7 @@ export default function EmployeesPage() {
                                             : 'bg-blue-500 text-white hover:bg-blue-600 shadow-blue-500/20'
                                         }`}
                                 >
-                                    {isConfirming ? 'Processing...' : 'Confirm'}
+                                    {isConfirming ? 'Memproses...' : 'Konfirmasi'}
                                 </button>
                             </div>
                         </div>

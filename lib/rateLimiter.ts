@@ -22,8 +22,12 @@ export type RateLimitConfig = {
 };
 
 // Default configurations
-const AUTH_CONFIG: RateLimitConfig = { maxRequests: 5, windowMs: 15 * 60 * 1000 };      // 5 req / 15 min
-const ATTENDANCE_CONFIG: RateLimitConfig = { maxRequests: 10, windowMs: 15 * 60 * 1000 }; // 10 req / 15 min
+// NOTE: AUTH_CONFIG sengaja dibuat lebih longgar (30 req/15min) supaya brute-force
+// lockout per-akun (DB LoginAttempt + Settings.maxLoginAttempts, Tabel 4.9 A1)
+// dapat memicu response 423 "akun terkunci" sebelum IP rate limiter menangkap.
+// IP rate limiter tetap berfungsi sebagai anti-DDoS lapisan luarnya.
+const AUTH_CONFIG: RateLimitConfig = { maxRequests: 30, windowMs: 15 * 60 * 1000 };     // 30 req / 15 min (anti-DDoS luarnya)
+const ATTENDANCE_CONFIG: RateLimitConfig = { maxRequests: 30, windowMs: 15 * 60 * 1000 }; // 30 req / 15 min
 const ADMIN_CONFIG: RateLimitConfig = { maxRequests: 100, windowMs: 15 * 60 * 1000 };     // 100 req / 15 min
 const DEFAULT_CONFIG: RateLimitConfig = { maxRequests: 200, windowMs: 15 * 60 * 1000 };   // 200 req / 15 min
 

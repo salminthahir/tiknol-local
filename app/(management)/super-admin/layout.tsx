@@ -4,14 +4,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import SuperAdminMobileNav from '@/app/components/SuperAdminMobileNav';
 import {
-    LayoutDashboard,
-    TrendingUp,
-    Ticket,
     Users,
     Settings,
     Clock,
     LogOut,
-    Building2
+    Building2,
+    LayoutDashboard
 } from 'lucide-react';
 import { ThemeToggle } from '@/app/components/ThemeToggle';
 import { SuperAdminSessionProvider, useSuperAdminSession } from '@/app/components/SuperAdminSessionProvider';
@@ -32,13 +30,11 @@ function SuperAdminLayoutContent({
     }
 
     const menuItems = [
-        { href: '/super-admin/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-        { href: '/super-admin/revenue', label: 'Revenue Analytics', icon: <TrendingUp size={20} /> },
-        { href: '/super-admin/branches', label: 'Branch Management', icon: <Building2 size={20} />, superAdminOnly: true },
-        { href: '/super-admin/vouchers', label: 'Voucher Manager', icon: <Ticket size={20} />, superAdminOnly: true },
-        { href: '/super-admin/employees', label: 'Employee & Access', icon: <Users size={20} /> },
-        { href: '/super-admin/attendance', label: 'Attendance Log', icon: <Clock size={20} /> },
-        { href: '/super-admin/settings', label: 'System Settings', icon: <Settings size={20} />, superAdminOnly: true },
+        { href: '/super-admin/dashboard', label: 'Dashboard Absensi', icon: <LayoutDashboard size={20} /> },
+        { href: '/super-admin/branches', label: isSuperAdmin ? 'Manajemen Cabang' : 'Jam Operasional', icon: <Building2 size={20} /> },
+        { href: '/super-admin/employees', label: 'Karyawan & Akses', icon: <Users size={20} /> },
+        { href: '/super-admin/attendance', label: 'Log Absensi', icon: <Clock size={20} /> },
+        { href: '/super-admin/settings', label: 'Pengaturan', icon: <Settings size={20} />, superAdminOnly: true },
     ];
 
     const handleLogout = async () => {
@@ -61,7 +57,9 @@ function SuperAdminLayoutContent({
                 <div className="p-8 pb-4 flex justify-between items-center">
                     <h1 className="text-3xl font-black italic tracking-tighter uppercase">
                         <span className="text-[#FFBF00]">.</span>NOL
-                        <span className="block text-xs font-bold not-italic tracking-widest text-gray-500 mt-1">SUPER ADMIN</span>
+                        <span className="block text-xs font-bold not-italic tracking-widest text-gray-500 mt-1">
+                            {isSuperAdmin ? 'SUPER ADMIN' : 'MANAGER'}
+                        </span>
                     </h1>
                     <ThemeToggle />
                 </div>
@@ -97,7 +95,7 @@ function SuperAdminLayoutContent({
                 {/* User Profile */}
                 <div className="p-4 border-t border-[#333]">
                     <div className="bg-[#1A1A1A] rounded-xl p-3 flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-[#333] flex items-center justify-center font-bold text-[#FFBF00]">
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${isSuperAdmin ? 'bg-[#FFBF00] text-black' : 'bg-[#333] text-[#FFBF00]'}`}>
                             {(session?.name || 'Admin User')
                                 .split(' ')
                                 .map((chunk) => chunk[0])
@@ -107,7 +105,14 @@ function SuperAdminLayoutContent({
                         </div>
                         <div className="flex-1 min-w-0">
                             <p className="text-sm font-bold text-white truncate">{session?.name || 'Admin User'}</p>
-                            <p className="text-xs text-gray-500 truncate">{isSuperAdmin ? 'Super Admin' : 'Manager'}</p>
+                            <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className={`text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded ${isSuperAdmin ? 'bg-[#FFBF00]/20 text-[#FFBF00]' : 'bg-blue-500/20 text-blue-400'}`}>
+                                    {isSuperAdmin ? 'SUPER ADMIN' : 'MANAGER'}
+                                </span>
+                                {session?.branchName && (
+                                    <span className="text-[9px] text-gray-500 truncate">· {session.branchName}</span>
+                                )}
+                            </div>
                         </div>
                         <button onClick={handleLogout} className="text-gray-500 hover:text-white transition-colors" title="Logout">
                             <LogOut size={18} />
@@ -125,7 +130,7 @@ function SuperAdminLayoutContent({
                 <div className="md:hidden p-4 bg-black flex justify-between items-center sticky top-0 z-40 border-b border-[#222]">
                     <div>
                         <h1 className="font-black italic text-xl text-white">
-                            <span className="text-[#FFBF00]">.</span>NOL <span className="text-xs font-normal tracking-widest text-gray-400">ADMIN</span>
+                            <span className="text-[#FFBF00]">.</span>NOL <span className="text-xs font-normal tracking-widest text-gray-400">{isSuperAdmin ? 'SUPER ADMIN' : 'MANAGER'}</span>
                         </h1>
                         {session?.name && (
                             <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">

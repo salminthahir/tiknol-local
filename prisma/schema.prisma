@@ -1,6 +1,10 @@
-// 1. Konfigurasi Koneksi (Sudah Benar Sesuai .env Kamu)
 generator client {
   provider = "prisma-client-js"
+}
+
+generator erd {
+  provider = "prisma-erd-generator"
+  output   = "./ERD.md"
 }
 
 datasource db {
@@ -10,246 +14,179 @@ datasource db {
 }
 
 // ============================================
-// MULTI-BRANCH MODELS
+// SCOPE: Sistem Absensi Karyawan + Manajemen Super-Admin
+// Hanya model yang relevan dengan skripsi.
+// Tabel konteks bisnis (Order, Product, Voucher, Shift) telah dihapus.
 // ============================================
 
-// NEW: Branch Model - Core of multi-branch system
+// Core: Multi-Branch + Geofence
 model Branch {
-  id              String   @id @default(cuid())
-  code            String   @unique // e.g., "JKT-01", "BDG-01"
-  name            String   // e.g., "Nol Coffee Jakarta Pusat"
-  address         String?
-  phone           String?
-  
+  id   String @id // Manual Sequential ID: EMP-XXX
+  code String  @unique // e.g., "JKT-01", "BDG-01"
+  name String
+
+  address String?
+  phone   String?
+
   // Geofencing per branch
-  latitude        Float    @default(0)
-  longitude       Float    @default(0)
-  maxRadius       Float    @default(100) // meter
-  
+  latitude  Float @default(0)
+  longitude Float @default(0)
+  maxRadius Float @default(100) // meter
+
   // Operational status
-  isActive        Boolean  @default(true)
-  openingHours    Json?    // { "monday": "08:00-22:00", ... }
-  
-  // Relations
-  orders          Order[]
-  employees       Employee[]       // Home Branch Employees
+  isActive     Boolean @default(true)
+  openingHours Json? // { "monday": "08:00-22:00", ... }
+
+  // Relations (hanya in-scope skripsi)
+  employees           Employee[] // Home Branch Employees
   accessibleEmployees EmployeeAccess[] // Employees with specific access
-  attendances     Attendance[]
-  shifts          Shift[]
-  productBranches ProductBranch[]
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  attendances         Attendance[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
-// NEW: ProductBranch - Junction table untuk product availability per branch
-model ProductBranch {
-  id          String   @id @default(cuid())
-  productId   String
-  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  branchId    String
-  branch      Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  
-  isAvailable Boolean  @default(true) // Per-branch availability toggle
-  branchPrice Int      // Harga wajib per-branch (independent)
-  
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
-  @@unique([productId, branchId]) // 1 product only 1 record per branch
-  @@index([branchId, isAvailable])
-}
-
-// ============================================
-// UPDATED MODELS (MULTI-BRANCH)
-// ============================================
-
-// 2. Model Order (UPDATED)
-model Order {
-  id           String   @id
- // ID Unik (misal: cmkp...)
-  
-  // NEW: Branch assignment
-  branchId     String
-  branch       Branch   @relation(fields: [branchId], references: [id])
-  
-  // Data Customer
-  customerName String
-  whatsapp     String
-  
-  // Data Transaksi
-  subtotal     Int?     // Before discount (optional for backward compatibility)
-  discountAmount Int    @default(0) // Discount from voucher
-  totalAmount  Int      // After discount
-  items        Json     // Menyimpan detail menu (nama, qty, harga)
-  orderType    String   @default("DINE_IN") // Values: "DINE_IN", "TAKE_AWAY"
-  
-  // Status Pembayaran & Dapur
-  // Values: "PENDING", "PAID", "PREPARING", "READY", "COMPLETED", "FAILED"
-  status       String   @default("PENDING") 
-  
-  // Token Midtrans (Disimpan biar user bisa resume payment)
-  snapToken    String?  
-
-  orderSource  String  @default("WEB_CUSTOMER") // Values: "WEB_CUSTOMER", "CASHIER_POS"
-  paymentType  String // "CASH", "QRIS", "DEBIT"
-  
-  // Voucher relation
-  voucherId    String?
-  voucher      Voucher? @relation(fields: [voucherId], references: [id])
-  
-  // Waktu
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  
-  // NEW: Indexes untuk query performance
-  @@index([branchId, status])
-  @@index([branchId, createdAt])
-}
-
-model Product {
-  id          String   @id @default(cuid())
-  name        String
-  description String?
-  price       Int      // Base price (bisa di-override per branch)
-  image       String?  // URL gambar dari Supabase Storage
-  category    String   // Misal: "Coffee", "Non-Coffee", "Snack"
-  
-  // REMOVED: Global isAvailable (pindah ke ProductBranch)
-  // isAvailable Boolean  @default(true) // DEPRECATED - use ProductBranch.isAvailable
-  
-  // Customization Config
-  hasCustomization     Boolean @default(false)
-  customizationOptions Json?   // { temps: ['ICE', 'HOT'], sizes: ['REGULAR', 'MEDIUM', 'LARGE'] }
-
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  
-  // NEW: Many-to-many dengan Branch
-  productBranches      ProductBranch[]
-}
-
-model Shift {
-  id           String    @id @default(cuid())
-  
-  // NEW: Branch assignment
-  branchId     String
-  branch       Branch    @relation(fields: [branchId], references: [id])
-  
-  cashierName  String
-  startTime    DateTime  @default(now())
-  endTime      DateTime? 
-  
-  startCash    Int       @default(0) // Modal Awal
-  expectedCash Int?      // Hitungan Sistem (Start + Sales)
-  actualCash   Int?      // Uang Fisik saat closing
-  difference   Int?      // Selisih (Actual - Expected)
-  
-  status       String    @default("OPEN") // OPEN, CLOSED
-  
-  @@index([branchId, status])
-}
-
-// 4. Model Voucher (Sistem Diskon/Promosi) - UPDATED
-model Voucher {
-  id              String      @id @default(cuid())
-  code            String      @unique
-  name            String
-  description     String?
-  type            VoucherType
-  value           Float       // Percentage (0-100) or Fixed Amount
-  minPurchase     Float       @default(0)
-  maxDiscount     Float?      // For percentage type
-  usageLimit      Int?        // Total usage limit
-  usageCount      Int         @default(0)
-  perUserLimit    Int?        // Per customer limit
-  validFrom       DateTime
-  validUntil      DateTime
-  active          Boolean     @default(true)
-  applicableItems     Json?       // Array of menu item IDs (optional)
-  applicableCategories Json?      // Array of category names (optional)
-  
-  // NEW: Branch restriction (null = berlaku untuk semua branch)
-  applicableBranches   Json?       // Array of branch IDs: ["branch_id_1", "branch_id_2"]
-  
-  happyHourStart      String?     // e.g., "14:00"
-  happyHourEnd        String?     // e.g., "17:00"
-  createdAt       DateTime    @default(now())
-  updatedAt       DateTime    @updatedAt
-  
-  // Relations
-  orders          Order[]
-}
-
-enum VoucherType {
-  PERCENTAGE
-  FIXED_AMOUNT
-  FREE_ITEM
-  BUY_X_GET_Y
-}
-
-// 5. Model Karyawan (Attendance System) - UPDATED
+// Karyawan + Field Anti-Fraud
 model Employee {
-  id            String       @id // Manual Sequential ID: EMP-XXX
-  
-  // NEW: Branch assignment
-  branchId      String
-  branch        Branch       @relation(fields: [branchId], references: [id])
-  
-  name          String
-  whatsapp      String       @unique
-  pin           String?      // Optional 4-digit PIN for extra security
-  role          EmployeeRole @default(STAFF)
-  deviceId      String?      // Stored device fingerprint
-  isActive      Boolean      @default(true)
-  
-  // NEW: Multi-Branch Access Control
-  isGlobalAccess     Boolean          @default(false) // If true, can access ALL branches
-  accessibleBranches EmployeeAccess[] // Specific additional branches
-  
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
+  id String @id @default(cuid())
+
+  // Multi-Branch: home branch
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id])
+
+  name     String
+  whatsapp String       @unique
+  pin      String? // bcrypt hash — untuk login super-admin (6 digit)
+  role     EmployeeRole @default(STAFF)
+  deviceId String? // FingerprintJS visitorId (binding)
+  isActive Boolean      @default(true)
+
+  // Multi-Branch Access Control
+  isGlobalAccess     Boolean          @default(false) // Jika true, bisa akses SEMUA branch
+  accessibleBranches EmployeeAccess[] // Tambahan branch-specific access
+
+  // === Anti-Fraud & Account Lockout (Bab 4.1) ===
+  failedAttempts Int       @default(0) // Brute-force PIN counter
+  lockedUntil    DateTime? // Account locked sampai timestamp ini
+  mismatchCount  Int       @default(0) // Device mismatch counter
+  lastMismatchAt DateTime? // Last device mismatch timestamp
+  suspendedUntil DateTime? // Auto-suspended sampai timestamp ini
+  lastFraudAt    DateTime? // Last fraud event (untuk analytics)
+
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
   attendances   Attendance[]
-  
+  auditLogs     AuditLog[]
+  loginAttempts LoginAttempt[]
+
   @@index([branchId, role])
 }
 
-// NEW: Junction table for Employee-Branch Access
+// Junction M:N Employee-Branch Access
 model EmployeeAccess {
-  id          String   @id @default(cuid())
-  employeeId  String
-  employee    Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
-  branchId    String
-  branch      Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  createdAt   DateTime @default(now())
-  
+  id         String   @id @default(cuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  branchId   String
+  branch     Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
   @@unique([employeeId, branchId])
   @@index([employeeId])
   @@index([branchId])
 }
 
+// Bukti Absensi
 model Attendance {
-  id            String           @id @default(cuid())
-  
-  // NEW: Branch tracking (denormalized untuk query performance)
-  branchId      String
-  branch        Branch           @relation(fields: [branchId], references: [id])
-  
-  employeeId    String
-  employee      Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-  type          AttendanceType   // CLOCK_IN or CLOCK_OUT
-  timestamp     DateTime         @default(now()) // Server time, NOT client time
-  photoUrl      String?          // Supabase storage URL
-  latitude      Float?
-  longitude     Float?
-  deviceId      String?          // Device fingerprint at time of punch
-  status        AttendanceStatus @default(PENDING)
-  notes         String?          // Admin notes for corrections
-  createdAt     DateTime         @default(now())
-  
+  id String @id @default(cuid())
+
+  branchId String
+  branch   Branch @relation(fields: [branchId], references: [id])
+
+  employeeId     String
+  employee       Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  type           AttendanceType // CLOCK_IN or CLOCK_OUT
+  timestamp      DateTime          @default(now()) // Server time, BUKAN client time
+  photoUrl       String? // Supabase Storage URL
+  latitude       Float?
+  longitude      Float?
+  gpsAccuracy    Float? // Akurasi GPS dalam meter (Layer 3)
+  isMockLocation Boolean? // Flag mock GPS (Layer 3)
+  deviceId       String? // Device fingerprint saat clock
+  nonce          String? // Anti-replay token (unique per request) — Gap #10
+  status         AttendanceStatus @default(PENDING)
+  notes          String? // Admin notes untuk koreksi
+  createdAt      DateTime          @default(now())
+
+  @@unique([nonce])
   @@index([branchId, timestamp])
   @@index([employeeId, timestamp])
+  @@index([status, timestamp])
 }
+
+// Anti-Fraud & Metrik
+model AuditLog {
+  id              String    @id @default(cuid())
+  employeeId      String?
+  employee        Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  branchId        String?
+  attendanceId    String? // Related attendance (optional)
+  fraudType       FraudType
+  timestamp       DateTime  @default(now())
+  details         Json? // Metadata tambahan (IP, payload hash, distance, accuracy)
+  ipAddress       String?
+  resolved        Boolean   @default(false) // Admin sudah tangani?
+  resolvedAt      DateTime?
+  resolvedBy      String? // Employee ID yang menyelesaikan (admin)
+  resolutionNotes String? // Catatan admin
+
+  createdAt DateTime @default(now())
+
+  @@index([fraudType, timestamp])
+  @@index([employeeId, timestamp])
+  @@index([branchId, timestamp])
+  @@index([resolved, timestamp])
+}
+
+model LoginAttempt {
+  id          String    @id @default(cuid())
+  employeeId  String?
+  employee    Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+  ipAddress   String?
+  success     Boolean
+  attemptedAt DateTime  @default(now())
+
+  @@index([ipAddress, attemptedAt])
+  @@index([employeeId, attemptedAt])
+}
+
+// Global fraud-config knobs (UC-20 / SD-20)
+model Settings {
+  id String @id @default(cuid())
+
+  adminName String @default("Super Admin")
+
+  defaultGeofenceRadius Float   @default(100) // meter - default radius untuk branch baru
+  gpsAccuracyThreshold  Float   @default(50) // meter - reject attendance jika GPS accuracy > threshold
+  rejectMockLocation    Boolean @default(true) // Reject jika mock GPS terdeteksi
+  maxPhotoBytes         Int     @default(524288) // 512 KB - max uploaded photo size
+  maintenanceMode       Boolean @default(false) // Sistem dalam mode pemeliharaan
+
+  maxLoginAttempts  Int @default(5)
+  lockoutDurationMs Int @default(900000) // 15 menit
+
+  maxDeviceMismatches Int @default(3) // Maks mismatch dalam window sebelum suspend
+  mismatchWindowMs    Int @default(86400000) // 24 jam rolling window
+  mismatchSuspendMs   Int @default(3600000) // 60 menit suspend duration
+
+  nonceDisabled Boolean @default(false) // Bypass anti-replay untuk testing
+
+  updatedAt DateTime @updatedAt
+}
+
+// ============================================
+// ENUMS
+// ============================================
 
 enum EmployeeRole {
   STAFF
@@ -263,26 +200,19 @@ enum AttendanceType {
 }
 
 enum AttendanceStatus {
-  PENDING    // Waiting for admin review (if anomaly detected)
+  PENDING // Menunggu review admin (jika anomali terdeteksi)
   APPROVED
   REJECTED
-  CORRECTED  // Admin made manual adjustment
+  CORRECTED // Admin melakukan penyesuaian manual
 }
 
-// 6. Model Settings (Config) - DEPRECATED for branch-specific settings
-model Settings {
-  id              String   @id @default(cuid())
-  
-  // Global settings only (NOT per-branch)
-  adminName       String   @default("Super Admin")
-  
-  // DEPRECATED: Moved to Branch model
-  // storeName       String   @default("Nol Coffee")
-  // storeAddress    String?
-  // storePhone      String?
-  // officeLatitude  Float    @default(0)
-  // officeLongitude Float    @default(0)
-  // maxRadius       Float    @default(100)
-  
-  updatedAt       DateTime @updatedAt
+enum FraudType {
+  BUDDY_PUNCHING // Layer 2: PIN share / TNABS
+  DEVICE_MISMATCH // Layer 2: device tidak sesuai yang terdaftar
+  REPLAY // Anti-replay: nonce duplikat (Gap #10)
+  LOW_GPS_ACCURACY // Layer 3: sinyal GPS terlalu lemah
+  MOCK_LOCATION // Layer 3: mock GPS / spoofing
+  GEOFENCE_VIOLATION // Layer 3: di luar radius cabang
+  BRUTE_FORCE // Login admin/manager: 5x gagal PIN
+  ACCOUNT_LOCKED // Akun terkunci
 }

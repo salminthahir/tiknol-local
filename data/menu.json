@@ -1,0 +1,80 @@
+[
+  {
+    "id": "p_espresso",
+    "name": "Espresso Single Origin",
+    "price": 25000,
+    "category": "COFFEE",
+    "image": "/placeholder.svg",
+    "isAvailable": true,
+    "hasCustomization": true,
+    "customizationOptions": { "temps": ["HOT", "ICE"], "sizes": ["REGULAR", "MEDIUM"] }
+  },
+  {
+    "id": "p_americano",
+    "name": "Americano House Blend",
+    "price": 28000,
+    "category": "COFFEE",
+    "image": "/placeholder.svg",
+    "isAvailable": true,
+    "hasCustomization": true,
+    "customizationOptions": { "temps": ["HOT", "ICE"], "sizes": ["REGULAR", "MEDIUM", "LARGE"] }
+  },
+  {
+    "id": "p_latte",
+    "name": "Caffe Latte",
+    "price": 35000,
+    "category": "COFFEE",
+    "image": "/placeholder.svg",
+    "isAvailable": true,
+    "hasCustomization": true,
+    "customizationOptions": { "temps": ["HOT", "ICE"], "sizes": ["REGULAR", "MEDIUM", "LARGE"] }
+  },
+  {
+    "id": "p_cappuccino",
+    "name": "Cappuccino",
+    "price": 35000,
+    "category": "COFFEE",
+    "image": "/placeholder.svg",
+    "isAvailable": true,
+    "hasCustomization": true,
+    "customizationOptions": { "temps": ["HOT", "ICE"], "sizes": ["REGULAR", "MEDIUM"] }
+  },
+  {
+    "id": "p_mocaccino",
+    "name": "Mochaccino",
+    "price": 38000,
+    "category": "COFFEE",
+    "image": "/placeholder.svg",
+    "isAvailable": true,
+    "hasCustomization": true,
+    "customizationOptions": { "temps": ["HOT", "ICE"], "sizes": ["REGULAR", "MEDIUM", "LARGE"] }
+  },
+  {
+    "id": "p_matcha",
+    "name": "Iced Matcha Latte",
+    "price": 38000,
+    "category": "NON-COFFEE",
+    "image": "/placeholder.svg",
+    "isAvailable": true,
+    "hasCustomization": true,
+    "customizationOptions": { "temps": ["ICE"], "sizes": ["REGULAR", "MEDIUM", "LARGE"] }
+  },
+  {
+    "id": "p_croissant",
+    "name": "Butter Croissant",
+    "price": 22000,
+    "category": "SNACK",
+    "image": "/placeholder.svg",
+    "isAvailable": true,
+    "hasCustomization": false
+  },
+  {
+    "id": "p_cake",
+    "name": "Chocolate Lava Cake",
+    "price": 32000,
+    "category": "DESSERT",
+    "image": "/placeholder.svg",
+    "isAvailable": true,
+    "hasCustomization": false
+  }
+]

@@ -98,8 +98,8 @@ export default function SettingsPage() {
         <div className="min-h-screen bg-[#FAFAFA] dark:bg-[#0A0A0A] text-slate-900 dark:text-white font-sans p-6 lg:p-10">
             {/* Header */}
             <header className="mb-10">
-                <h1 className="text-4xl font-black tracking-tight mb-2">System Settings</h1>
-                <p className="text-gray-500 dark:text-gray-400">Configure store, location and system parameters</p>
+                <h1 className="text-4xl font-black tracking-tight mb-2">Pengaturan</h1>
+                <p className="text-gray-500 dark:text-gray-400">Konfigurasi toko dan pengaturan sistem</p>
             </header>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
@@ -118,7 +118,7 @@ export default function SettingsPage() {
                                     }`}
                             >
                                 <User className="inline-block mr-2" size={16} />
-                                Profile Info
+                                Info Profil
                             </button>
                         </div>
 
@@ -127,7 +127,7 @@ export default function SettingsPage() {
                             {activeTab === 'store' && (
                                 <div className="space-y-6">
                                     <div className="space-y-2">
-                                        <label className="text-xs font-bold uppercase tracking-widest text-gray-500">Admin Display Name</label>
+                                        <label className="text-xs font-bold uppercase tracking-widest text-gray-500">Nama Tampilan Admin</label>
                                         <input
                                             type="text"
                                             value={settings.adminName}
@@ -137,7 +137,7 @@ export default function SettingsPage() {
                                         />
                                     </div>
                                     <p className="text-sm text-gray-500">
-                                        Pengaturan toko lainnya (Nama, Alamat, Telepon) sekarang dikelola per-cabang di menu **Branch Management**.
+                                        Pengaturan toko lainnya (Nama, Alamat, Telepon) sekarang dikelola per-cabang di menu **Manajemen Cabang**.
                                     </p>
                                 </div>
                             )}

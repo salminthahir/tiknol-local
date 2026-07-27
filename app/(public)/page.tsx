@@ -4,17 +4,19 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 // IMPORT KOMPONEN IMAGE DARI NEXT.JS (PENTING!)
 import Image from 'next/image';
-import { ArrowRight, MapPin, Instagram, Mail, Phone, Clock, Lock, X, Monitor, ShieldAlert } from 'lucide-react';
+import { ArrowRight, MapPin, Instagram, Mail, Phone, Lock, X, ShieldAlert } from 'lucide-react';
 
 export default function Home() {
   // STATE: Mengatur peta mana yang sedang aktif (Default: TERNATE)
-  const [activeLocation, setActiveLocation] = useState<'TERNATE' | 'MALANG'>('TERNATE');
+  const [activeLocation, setActiveLocation] = useState<'TERNATE' | 'MALANG' | 'BALI' | 'BACAN'>('TERNATE');
   const [showAdminGate, setShowAdminGate] = useState(false);
 
   // DATA MAPS
   const MAP_URLS = {
     TERNATE: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3989.4481887171173!2d127.37825959999999!3d0.7804454!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x329cb340d864b2d1%3A0x66d9692e4f854607!2sTITIKNOL%20COFFEE%20RESERVE!5e0!3m2!1sid!2sid!4v1768506658674!5m2!1sid!2sid",
-    MALANG: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3951.5272532585122!2d112.606026!3d-7.944338699999999!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e7883002bbcd8d1%3A0xf114946e5877c360!2sTITIK%20NOL%20COFFEE%20RESERVE!5e0!3m2!1sid!2sid!4v1768506721835!5m2!1sid!2sid"
+    MALANG: "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3951.5272532585122!2d112.606026!3d-7.944338699999999!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x2e7883002bbcd8d1%3A0xf114946e5877c360!2sTITIK%20NOL%20COFFEE%20RESERVE!5e0!3m2!1sid!2sid!4v1768506721835!5m2!1sid!2sid",
+    BALI: "https://maps.google.com/maps?q=-8.656966500302206,115.14596194902687&z=15&output=embed",
+    BACAN: "https://maps.google.com/maps?q=-0.6370312975475014,127.47977090090885&z=15&output=embed"
   };
 
   return (
@@ -160,12 +162,42 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Outlet Coming Soon (Non-Clickable) */}
-            <div className="opacity-30 pt-8 border-t border-gray-800 mt-8">
+            {/* Outlet 3: Bali (Clickable) */}
+            <div
+              onClick={() => setActiveLocation('BALI')}
+              className={`group cursor-pointer transition-all duration-300 ${activeLocation === 'BALI' ? 'opacity-100 translate-x-4' : 'opacity-40 hover:opacity-100'}`}
+            >
               <div className="flex items-center gap-3 mb-2">
-                <Clock className="text-gray-500" size={16} />
-                <h4 className="text-sm font-bold uppercase text-gray-500">COMING SOON: BACAN & BALI</h4>
+                <MapPin className={`${activeLocation === 'BALI' ? 'text-[#FBC02D]' : 'text-gray-500'}`} size={20} />
+                <h4 className={`text-xl font-bold uppercase ${activeLocation === 'BALI' ? 'text-[#FBC02D]' : 'text-white'}`}>
+                  TIKNOL RESERVE BALI
+                </h4>
+                {activeLocation === 'BALI' && (
+                  <span className="text-[10px] bg-[#FBC02D] text-black px-2 py-0.5 font-bold tracking-widest animate-pulse">VIEWING</span>
+                )}
               </div>
+              <p className="text-gray-400 pl-8 text-sm leading-relaxed border-l border-[#333] ml-2">
+                Jl. Tegal Sari No.6, Tibubeneng, Kec. Kuta Utara,<br />Kabupaten Badung, Bali 80361.
+              </p>
+            </div>
+
+            {/* Outlet 4: Bacan (Clickable) */}
+            <div
+              onClick={() => setActiveLocation('BACAN')}
+              className={`group cursor-pointer transition-all duration-300 ${activeLocation === 'BACAN' ? 'opacity-100 translate-x-4' : 'opacity-40 hover:opacity-100'}`}
+            >
+              <div className="flex items-center gap-3 mb-2">
+                <MapPin className={`${activeLocation === 'BACAN' ? 'text-[#FBC02D]' : 'text-gray-500'}`} size={20} />
+                <h4 className={`text-xl font-bold uppercase ${activeLocation === 'BACAN' ? 'text-[#FBC02D]' : 'text-white'}`}>
+                  TITIK NOL BACAN
+                </h4>
+                {activeLocation === 'BACAN' && (
+                  <span className="text-[10px] bg-[#FBC02D] text-black px-2 py-0.5 font-bold tracking-widest animate-pulse">VIEWING</span>
+                )}
+              </div>
+              <p className="text-gray-400 pl-8 text-sm leading-relaxed border-l border-[#333] ml-2">
+                Jln. Pantai, Mandaong, Kec. Bacan,<br />Kabupaten Halmahera Selatan, Maluku Utara 97791.
+              </p>
             </div>
           </div>
         </div>
@@ -269,19 +301,6 @@ export default function Home() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 pt-4">
-              <Link
-                href="/login" // Login biasa / Staff
-                className="group bg-[#222] hover:bg-[#333] border border-[#333] hover:border-[#FBC02D] p-4 rounded-xl flex items-center gap-4 transition-all text-left"
-              >
-                <div className="w-12 h-12 bg-black rounded-lg flex items-center justify-center text-gray-400 group-hover:text-[#FBC02D] group-hover:scale-110 transition-all">
-                  <Monitor size={20} />
-                </div>
-                <div>
-                  <h4 className="font-bold text-white group-hover:text-[#FBC02D] uppercase">Point of Sales</h4>
-                  <p className="text-xs text-gray-500">Staff & Cashier Access</p>
-                </div>
-              </Link>
-
               <Link
                 href="/super-admin/login"
                 className="group bg-[#222] hover:bg-[#333] border border-[#333] hover:border-[#FBC02D] p-4 rounded-xl flex items-center gap-4 transition-all text-left"
